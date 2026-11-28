@@ -45,8 +45,8 @@
   }
 
   function thumbOf(song) {
-    if (song.cover && /^https?:\/\//i.test(song.cover)) return song.cover;
-    var vid = parseVideoId(song.videoId);
+    if (song && song.cover && /^https?:\/\//i.test(song.cover)) return song.cover;
+    var vid = parseVideoId(song ? song.videoId : '');
     if (vid) return 'https://i.ytimg.com/vi/' + vid + '/mqdefault.jpg';
     return '';
   }
@@ -65,6 +65,16 @@
     return state.playlists.find(function (p) { return p.id === currentPlaylistId; });
   }
 
+  function newShareId() {
+    return (Math.random().toString(36).slice(2) + Date.now().toString(36)).slice(0, 8);
+  }
+
+  function syncPublicUI(pl) {
+    if ($('playlistIsPublic')) $('playlistIsPublic').checked = !!pl.isPublic;
+    if ($('playlistNick')) $('playlistNick').value = pl.nick || '';
+    if ($('publicNickWrap')) $('publicNickWrap').hidden = !pl.isPublic;
+  }
+
   function generateId() {
     return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   }
@@ -73,7 +83,15 @@
     return {
       id: generateId(),
       name: name || '新歌單',
+      isPublic: false,
       songs: [{ anime: '', title: '', artist: '', videoId: '', cover: '' }],
+      customStyle: {
+        vinylColor: '#16161a',
+        centerColor: '',
+        bgType: 'color',
+        bgColor: '#0a0a0c',
+        bgImage: ''
+      },
       updatedAt: new Date().toISOString()
     };
   }
@@ -105,6 +123,12 @@
     if (!currentUser || !dbAPI) return;
     if (!cloudReady) { if (!silent) toast('雲端尚未連線，請稍後再試'); return; }
     try {
+      var cp0 = getCurrentPlaylist();
+      if (cp0 && cp0.isPublic) {
+        if (!cp0.shareId) { cp0.shareId = newShareId(); cp0.linked = false; }
+        cp0.explored = true;
+        saveDraft();
+      }
       var docRef = dbAPI.doc(dbAPI.db, 'playlists', currentUser.uid);
       await dbAPI.setDoc(docRef, {
         playlists: state.playlists,
@@ -112,12 +136,67 @@
       }, { merge: true });
       
       var cp = getCurrentPlaylist();
-      if (cp && cp.shareId) publishShared(cp).catch(function (e) { console.error(e); });
+      if (cp) {
+        if (cp.shareId && (cp.isPublic || cp.linked !== false)) publishShared(cp).catch(function (e) { console.error(e); });
+        if (cp.isPublic) {
+          publishExplorePlaylist(cp).catch(function (e) { console.error(e); toast('⚠️ 廣場更新失敗：' + (e.code || e.message), 5000); });
+        } else if (cp.explored && cp.shareId) {
+          dbAPI.deleteDoc(dbAPI.doc(dbAPI.db, 'explore_playlists', cp.shareId))
+            .then(function () {
+              if (cp.linked === false) dbAPI.deleteDoc(dbAPI.doc(dbAPI.db, 'shared', cp.shareId)).catch(function () {});
+              cp.explored = false;
+              saveDraft();
+              saveDraftToCloud(true);
+              toast('🌐 已從探索廣場下架');
+            })
+            .catch(function (e) { console.error('下架失敗', e); });
+        }
+      }
       if (!silent) toast('☁️ 已儲存至雲端');
     } catch (e) {
       console.error('雲端儲存失敗', e);
       toast('⚠️ 雲端同步失敗：' + (e.code || e.message), 5000);
     }
+  }
+
+  async function publishExplorePlaylist(pl) {
+    if (!currentUser || !dbAPI || !pl) return;
+    var validSongs = (pl.songs || []).filter(s => parseVideoId(s.videoId));
+    if (!validSongs.length) return;
+
+    if (!pl.shareId) {
+      pl.shareId = (Math.random().toString(36).slice(2) + Date.now().toString(36)).slice(0, 8);
+    }
+
+    var exploreRef = dbAPI.doc(dbAPI.db, 'explore_playlists', pl.shareId);
+    var docSnap = await dbAPI.getDoc(exploreRef).catch(function () { return { exists: function () { return false; } }; });
+    var currentViews = (docSnap && docSnap.exists() && docSnap.data().views !== undefined) ? docSnap.data().views : 0;
+
+    await dbAPI.setDoc(exploreRef, {
+      id: pl.shareId,
+      name: pl.name || '未命名歌單',
+      ownerName: (pl.nick || '匿名動漫迷').slice(0, 20),
+      ownerUid: currentUser.uid,
+      songsCount: validSongs.length,
+      coverUrl: thumbOf(validSongs[0]),
+      songs: validSongs,
+      customStyle: pl.customStyle || {},
+      updatedAt: new Date().toISOString(),
+      views: currentViews
+    }, { merge: true });
+  }
+
+  function cleanupExplore() {
+    if (!currentUser || !dbAPI || !dbAPI.where) return;
+    var keep = {};
+    state.playlists.forEach(function (p) { if (p.isPublic && p.shareId) keep[p.shareId] = 1; });
+    dbAPI.getDocs(dbAPI.query(dbAPI.collection(dbAPI.db, 'explore_playlists'), dbAPI.where('ownerUid', '==', currentUser.uid)))
+      .then(function (snap) {
+        snap.forEach(function (d) {
+          if (!keep[d.id]) dbAPI.deleteDoc(dbAPI.doc(dbAPI.db, 'explore_playlists', d.id)).catch(function (e) { console.error(e); });
+        });
+      })
+      .catch(function (e) { console.error('清理廣場失敗', e); });
   }
 
   function isBlankPlaylist(pl) {
@@ -136,6 +215,12 @@
   }
 
   function applyRemote(remote, wasDirty) {
+    var localById = {};
+    state.playlists.forEach(function (p) { localById[p.id] = p; });
+    remote.forEach(function (p) {
+      var l = localById[p.id];
+      if (l && l.shareId && !p.shareId) p.shareId = l.shareId;
+    });
     if (!wasDirty) { state.playlists = remote; return; }
     var cur = getCurrentPlaylist();
     state.playlists = remote.filter(function (p) { return !cur || p.id !== cur.id; }).concat(cur ? [cur] : []);
@@ -155,11 +240,14 @@
       renderHistory();
     } else if (hash.indexOf('#edit/') === 0 && !wasDirty) {
       var pl = getCurrentPlaylist();
-      if (pl) { $('playlistName').value = pl.name; renderEditor(); }
+      if (pl) {
+        $('playlistName').value = pl.name;
+        syncPublicUI(pl);
+        renderEditor();
+      }
     }
   }
 
-  // 即時監聽雲端資料
   function listenDraftFromCloud() {
     if (!currentUser || !dbAPI) return;
     if (unsubscribeSnapshot) unsubscribeSnapshot();
@@ -180,6 +268,7 @@
         if (JSON.stringify(state.playlists) !== JSON.stringify(remotePl)) saveDraftToCloud(true);
         if (JSON.stringify(playHistory) !== JSON.stringify(remoteHist)) saveHistoryToCloud();
         refreshView(wasDirty);
+        cleanupExplore();
         return;
       }
       if (snap.metadata.hasPendingWrites) return;
@@ -235,6 +324,19 @@
     saveHistoryToCloud();
   }
 
+  var statusCache = {};
+  function checkHistoryStatus() {
+    if (!dbAPI) return;
+    playHistory.forEach(function (h) {
+      if (!/^[a-z0-9]{6,12}$/.test(h.sid || '') || statusCache[h.sid] !== undefined) return;
+      statusCache[h.sid] = null;
+      dbAPI.getDoc(dbAPI.doc(dbAPI.db, 'shared', h.sid)).then(function (snap) {
+        statusCache[h.sid] = snap.exists();
+        if (!snap.exists() && (location.hash === '' || location.hash === '#home')) renderHistory();
+      }).catch(function () { delete statusCache[h.sid]; });
+    });
+  }
+
   function renderHistory() {
     var sec = $('historySection'), list = $('historyList');
     if (!sec || !list) return;
@@ -248,7 +350,14 @@
         '<span class="pc-title">' + esc(h.n) + '</span>' +
         '<span class="pc-meta">' + esc(h.c) + ' 首 · ' + esc(new Date(h.at).toLocaleDateString('zh-TW')) + '</span>' +
         '</span></a><button type="button" class="icon-btn danger" aria-label="移除紀錄">✕</button>';
-      row.querySelector('a').setAttribute('href', /^[a-z0-9]{6,12}$/.test(h.sid || '') ? '#s/' + h.sid : '#play/' + h.code);
+      var link = row.querySelector('a');
+      if (h.sid && statusCache[h.sid] === false) {
+        link.style.opacity = '.5';
+        row.querySelector('.pc-meta').textContent = '⚠️ 此歌單已被下架或刪除';
+        link.addEventListener('click', function () { toast('此歌單已被下架或刪除'); });
+      } else {
+        link.setAttribute('href', /^[a-z0-9]{6,12}$/.test(h.sid || '') ? '#s/' + h.sid : '#play/' + h.code);
+      }
       if (/^https?:\/\//i.test(h.cv || '')) {
         row.querySelector('.hist-cover').style.backgroundImage = 'url("' + h.cv.replace(/"/g, '%22') + '")';
       }
@@ -268,6 +377,16 @@
       clearTimeout(autoSaveTimer);
       if (currentUser) saveDraftToCloud(true);
       isDirty = false;
+    }
+
+    if (hash === '#explore') {
+      showExploreView();
+      return;
+    }
+
+    if (hash === '#nfc') {
+      showNfcView();
+      return;
     }
 
     if (hash.indexOf('#play/') === 0) {
@@ -304,10 +423,14 @@
     showHomeView();
   }
 
+  function isPlayHidden() {
+    var v = $('viewPlay');
+    return !v || v.hidden;
+  }
+
   function stopPlayback() {
-    if (player && player.stopVideo) {
-      try { player.stopVideo(); } catch (e) {}
-    }
+    clearTimeout(tapTimer);
+    destroyPlayer();
     document.body.classList.remove('playing');
     if ($('tapPrompt')) $('tapPrompt').hidden = true;
     stopProgress();
@@ -317,14 +440,14 @@
   }
 
   function show(id) {
-    ['viewEdit', 'viewPlay', 'viewError', 'viewHome'].forEach(function (v) {
+    ['viewEdit', 'viewPlay', 'viewError', 'viewHome', 'viewNfc', 'viewExplore'].forEach(function (v) {
       var el = $(v);
       if (el) el.hidden = (v !== id);
     });
     window.scrollTo(0, 0);
     var lock = id === 'viewPlay';
     document.body.classList.toggle('play-mode', lock);
-    if (!lock) { stopPlayback(); setSleep(0); }
+    if (!lock) { stopPlayback(); setSleep(0); resetVinylCustomStyle(); }
     var vp = document.querySelector('meta[name="viewport"]');
     if (vp) vp.setAttribute('content', 'width=device-width, initial-scale=1, viewport-fit=cover' + (lock ? ', maximum-scale=1, user-scalable=no' : ''));
   }
@@ -340,7 +463,9 @@
       if ($('memberHome')) $('memberHome').hidden = true;
       if ($('guestHome')) $('guestHome').hidden = false;
     }
+    statusCache = {};
     renderHistory();
+    checkHistoryStatus();
     renderTemplates();
     show('viewHome');
   }
@@ -367,11 +492,313 @@
       a.innerHTML = 
         '<div class="pc-info">' +
           '<span class="pc-title">' + esc(pl.name || '未命名歌單') + '</span>' +
-          '<span class="pc-meta">' + count + ' 首歌曲</span>' +
+          '<span class="pc-meta">' + count + ' 首歌曲' + (pl.isPublic ? ' · 🌐 公開' : '') + '</span>' +
         '</div>' +
         '<div class="pc-arrow">❯</div>';
       grid.appendChild(a);
     });
+  }
+
+  /* ============ 探索廣場視圖邏輯 ============ */
+  async function showExploreView() {
+    show('viewExplore');
+    var grid = $('exploreGrid');
+    if (!grid) return;
+
+    function msg(t, c) {
+      grid.innerHTML = '';
+      var p = document.createElement('p');
+      p.style.cssText = 'text-align:center;font-size:14px;margin-top:20px;color:' + (c || 'var(--text-muted)');
+      p.textContent = t;
+      grid.appendChild(p);
+    }
+
+    msg('載入探索廣場歌單中...');
+    if (!dbAPI) { msg('資料庫未連線'); return; }
+
+    try {
+      var fetchLimit = currentUser ? 30 : 3;
+      var q = dbAPI.query(dbAPI.collection(dbAPI.db, 'explore_playlists'), dbAPI.orderBy('updatedAt', 'desc'), dbAPI.limit(fetchLimit));
+      var snap = await dbAPI.getDocs(q);
+      var list = [];
+      snap.forEach(function (d) { var x = d.data(); x._id = d.id; list.push(x); });
+
+      if (!list.length) { msg('廣場目前還沒有公開歌單，快成為第一個發布的人吧！'); return; }
+
+      var parent = grid.parentNode;
+      if (parent.classList.contains('explore-guest-wrapper')) {
+        var oldOverlay = parent.querySelector('.explore-login-overlay');
+        if (oldOverlay) oldOverlay.remove();
+        parent.classList.remove('blurred');
+      }
+
+      grid.innerHTML = '';
+
+      list.forEach(function (item) {
+        if (!/^[a-z0-9]{6,12}$/.test(item._id)) return;
+        var row = document.createElement('div');
+        row.className = 'playlist-card';
+        row.innerHTML = '<a class="pc-left"><span class="hist-cover"></span><span class="pc-info"><span class="pc-title"></span><span class="pc-meta"></span></span></a>' +
+          '<div style="display:flex;gap:6px;flex-shrink:0;"></div>';
+        row.querySelector('a').setAttribute('href', '#s/' + item._id);
+        row.querySelector('.pc-title').textContent = item.name || '未命名歌單';
+        
+        var viewsNum = (item.views !== undefined && item.views !== null) ? item.views : 0;
+        row.querySelector('.pc-meta').textContent = '由 ' + (item.ownerName || '匿名動漫迷') + ' 分享 · ' + (item.songsCount || 0) + ' 首 · ' + viewsNum + '次瀏覽';
+        
+        if (/^https?:\/\//i.test(item.coverUrl || '')) {
+          row.querySelector('.hist-cover').style.backgroundImage = 'url("' + item.coverUrl.replace(/"/g, '%22') + '")';
+        }
+
+        var box = row.lastChild;
+        if (currentUser) {
+          var add = document.createElement('button');
+          add.type = 'button'; add.className = 'icon-btn'; add.textContent = '＋';
+          add.title = '複製到我的歌單'; add.setAttribute('aria-label', '複製到我的歌單');
+          add.addEventListener('click', function () { copyExplorePlaylistToMine(item); });
+          box.appendChild(add);
+
+          if (item.ownerUid === currentUser.uid) {
+            var del = document.createElement('button');
+            del.type = 'button'; del.className = 'icon-btn danger'; del.textContent = '🗑';
+            del.title = '從廣場下架'; add.setAttribute('aria-label', '從探索廣場下架');
+            del.addEventListener('click', function () { unpublishExplore(item, row); });
+            box.appendChild(del);
+          } else {
+            var rep = document.createElement('button');
+            rep.type = 'button'; rep.className = 'icon-btn'; rep.textContent = '🚩';
+            rep.title = '檢舉'; rep.setAttribute('aria-label', '檢舉這份歌單');
+            rep.addEventListener('click', function () { reportExplore(item); });
+            box.appendChild(rep);
+          }
+        }
+        grid.appendChild(row);
+      });
+
+      if (!currentUser) {
+        var wrapper = grid.parentNode;
+        if (!wrapper.classList.contains('explore-guest-wrapper')) {
+          wrapper = document.createElement('div');
+          wrapper.className = 'explore-guest-wrapper';
+          grid.parentNode.insertBefore(wrapper, grid);
+          wrapper.appendChild(grid);
+        }
+
+        wrapper.classList.add('blurred');
+
+        var overlay = document.createElement('div');
+        overlay.className = 'explore-login-overlay';
+        overlay.innerHTML = 
+          '<p>🔒 想要探索更多動漫黑膠歌單嗎？<br>立即登入解鎖完整內容！</p>' +
+          '<button class="btn-block primary" type="button">🔑 立即登入</button>';
+
+        overlay.querySelector('button').addEventListener('click', function () {
+          triggerLogin();
+        });
+
+        wrapper.appendChild(overlay);
+      }
+
+    } catch (e) {
+      console.error('載入廣場失敗', e);
+      msg('無法載入探索廣場，請稍後再試。', '#ff9e9e');
+    }
+  }
+
+  function unpublishExplore(item, row) {
+    if (!confirm('要把「' + (item.name || '這份歌單') + '」從探索廣場下架嗎？\n（你自己的歌單不會被刪除）')) return;
+    var inUse = state.playlists.some(function (p) { return p.shareId === item._id && p.linked !== false; });
+    var jobs = [dbAPI.deleteDoc(dbAPI.doc(dbAPI.db, 'explore_playlists', item._id))];
+    if (!inUse) jobs.push(dbAPI.deleteDoc(dbAPI.doc(dbAPI.db, 'shared', item._id)).catch(function () {}));
+    Promise.all(jobs).then(function () {
+      state.playlists.forEach(function (p) { if (p.shareId === item._id) { p.isPublic = false; p.explored = false; } });
+      saveDraft();
+      saveDraftToCloud(true);
+      if (row.parentNode) row.parentNode.removeChild(row);
+      toast('已從探索廣場下架');
+    }).catch(function (e) { toast('下架失敗：' + (e.code || e.message)); });
+  }
+
+  function reportExplore(item) {
+    if (!currentUser) { toast('請先登入才能檢舉'); return; }
+    var reason = prompt('請簡述檢舉原因（例如：侵權、不當內容、垃圾訊息）：');
+    if (!reason || !reason.trim()) return;
+    dbAPI.setDoc(dbAPI.doc(dbAPI.collection(dbAPI.db, 'reports')), {
+      target: item._id,
+      name: String(item.name || '').slice(0, 80),
+      reason: reason.trim().slice(0, 200),
+      reporter: currentUser.uid,
+      at: Date.now()
+    }).then(function () { toast('已送出檢舉，謝謝你的回報'); })
+      .catch(function (e) { toast('檢舉失敗：' + (e.code || e.message)); });
+  }
+
+  function copyExplorePlaylistToMine(item) {
+    if (!currentUser) {
+      toast('請先登入才能複製歌單');
+      return;
+    }
+    var newPl = createEmptyPlaylist(item.name ? item.name + ' (來自廣場)' : '複製的歌單');
+    newPl.songs = (item.songs || []).map(function (x) {
+      return {
+        anime: x.anime || '',
+        title: x.title || '',
+        artist: x.artist || '',
+        videoId: x.videoId || '',
+        cover: x.cover || ''
+      };
+    });
+    newPl.customStyle = item.customStyle || {};
+    state.playlists.push(newPl);
+    saveDraft();
+    saveDraftToCloud(true);
+    toast('🎉 已成功複製到你的歌單');
+    location.hash = '#edit/' + newPl.id;
+  }
+
+  function bindExploreControls() {
+    if ($('goToExploreBtn')) $('goToExploreBtn').addEventListener('click', function () { location.hash = '#explore'; });
+    if ($('guestExploreBtn')) $('guestExploreBtn').addEventListener('click', function () { location.hash = '#explore'; });
+  }
+
+  /* ============ NFC 專屬視圖邏輯 ============ */
+  function showNfcView() {
+    if (!currentUser) {
+      toast('請先登入才能使用 NFC 寫入工具');
+      location.hash = '#home';
+      return;
+    }
+    show('viewNfc');
+    
+    var isSupported = 'NDEFReader' in window;
+    
+    if (!isSupported) {
+      if ($('nfcUnsupported')) $('nfcUnsupported').hidden = false;
+      if ($('nfcSupported')) $('nfcSupported').hidden = true;
+      return;
+    }
+    
+    if ($('nfcUnsupported')) $('nfcUnsupported').hidden = true;
+    if ($('nfcSupported')) $('nfcSupported').hidden = false;
+    if ($('nfcStatusText')) $('nfcStatusText').textContent = '請選擇要寫入的歌單，並準備好 NFC 標籤';
+    
+    var select = $('nfcPlaylistSelect');
+    if (!select) return;
+    select.innerHTML = '';
+    
+    if (!state.playlists || state.playlists.length === 0) {
+      select.innerHTML = '<option value="">目前沒有可用歌單</option>';
+      if ($('executeNfcWriteBtn')) $('executeNfcWriteBtn').disabled = true;
+      return;
+    }
+    
+    if ($('executeNfcWriteBtn')) $('executeNfcWriteBtn').disabled = false;
+    state.playlists.forEach(function (pl) {
+      var opt = document.createElement('option');
+      opt.value = pl.id;
+      opt.textContent = pl.name || '未命名歌單';
+      select.appendChild(opt);
+    });
+  }
+
+  async function handleNfcWriteProcess() {
+    var selectEl = $('nfcPlaylistSelect');
+    if (!selectEl) return;
+    var selectId = selectEl.value;
+    var pl = state.playlists.find(function (p) { return p.id === selectId; });
+    if (!pl) {
+      toast('請選擇有效的歌單');
+      return;
+    }
+    
+    var base = location.origin + location.pathname + location.search;
+    var targetUrl = '';
+    if (!currentUser || !dbAPI || !cloudReady) { toast('請先登入並等待雲端連線，才能寫入短網址'); return; }
+    if (!pl.songs.some(function (x) { return parseVideoId(x.videoId); })) { toast('這份歌單還沒有有效的歌曲'); return; }
+    try {
+      if (!pl.shareId) pl.shareId = newShareId();
+      if (pl.linked !== true) { pl.linked = true; pl.updatedAt = new Date().toISOString(); saveDraft(); }
+      await publishShared(pl);
+      saveDraftToCloud(true);
+    } catch (e) {
+      toast('短網址建立失敗：' + (e.code || e.message), 5000);
+      return;
+    }
+    targetUrl = base + '#s/' + pl.shareId;
+
+    try {
+      var ndef = new NDEFReader();
+      var statusText = $('nfcStatusText');
+      
+      if (statusText) statusText.textContent = '🔍 請將 NFC 標籤靠近手機感應處以檢查標籤...';
+      toast('請將手機靠近 NFC 標籤');
+
+      var hasExistingData = await new Promise(function (resolve) {
+        var timeout = setTimeout(function () {
+          resolve(false);
+        }, 4000);
+
+        try {
+          ndef.scan().then(function() {
+            ndef.onreading = function (event) {
+              clearTimeout(timeout);
+              var records = event.message.records;
+              resolve(records && records.length > 0);
+            };
+          }).catch(function() {
+            clearTimeout(timeout);
+            resolve(false);
+          });
+        } catch (e) {
+          clearTimeout(timeout);
+          resolve(false);
+        }
+      });
+
+      if (hasExistingData) {
+        var confirmOverwrite = confirm('偵測到此 NFC 標籤內已有其他資料！\n是否要清除並覆蓋寫入目前的歌單？\n（按下「取消」將會退出）');
+        if (!confirmOverwrite) {
+          if (statusText) statusText.textContent = '已取消寫入操作';
+          toast('已取消寫入');
+          return;
+        }
+      }
+
+      if (statusText) statusText.textContent = '📡 偵測到 NFC 標籤！請保持貼緊，正在寫入...';
+      
+      await ndef.write({
+        records: [{ recordType: "url", data: targetUrl }]
+      });
+
+      if (statusText) statusText.textContent = '🎉 寫入成功！您可以將標籤移開了。';
+      toast('NFC 標籤寫入成功！');
+
+    } catch (error) {
+      console.error('NFC 寫入失敗:', error);
+      if ($('nfcStatusText')) $('nfcStatusText').textContent = '❌ 寫入失敗，請重試';
+      
+      if (error.name === 'NotAllowedError') {
+        toast('權限被拒絕，請允許 NFC 權限');
+      } else if (error.name === 'NotSupportedError' || (error.message && error.message.includes('full'))) {
+        toast('寫入失敗：NFC 標籤容量不足，無法容納此歌單');
+      } else {
+        toast('寫入失敗：' + error.message);
+      }
+    }
+  }
+
+  function bindNfcControls() {
+    if ($('goToNfcBtn')) {
+      $('goToNfcBtn').addEventListener('click', function () {
+        location.hash = '#nfc';
+      });
+    }
+
+    if ($('executeNfcWriteBtn')) {
+      $('executeNfcWriteBtn').addEventListener('click', function () {
+        handleNfcWriteProcess();
+      });
+    }
   }
 
   /* ============ 編輯視圖 ============ */
@@ -390,6 +817,7 @@
     isDirty = false;
     
     if ($('playlistName')) $('playlistName').value = pl.name;
+    syncPublicUI(pl);
     if ($('saveStatus')) $('saveStatus').textContent = '';
     renderEditor();
     show('viewEdit');
@@ -534,6 +962,7 @@
   function packPayload(pl) {
     var mini = {
       n: pl.name || '',
+      cs: pl.customStyle || {},
       s: (pl.songs || []).map(function (s) {
         var o = {};
         if (s.anime)  o.a = s.anime;
@@ -549,7 +978,11 @@
   }
 
   function unpackPayload(mini) {
-    var out = { name: mini.n || '未命名歌單', songs: [] };
+    var out = { 
+      name: mini.n || '未命名歌單', 
+      customStyle: mini.cs || {},
+      songs: [] 
+    };
     (mini.s || []).forEach(function (o) {
       out.songs.push({
         anime:  o.a || '',
@@ -610,25 +1043,80 @@
   function publishShared(pl) {
     var mini = packPayload(pl);
     return dbAPI.setDoc(dbAPI.doc(dbAPI.db, 'shared', pl.shareId), {
-      owner: currentUser.uid, n: mini.n, s: mini.s, u: new Date().toISOString()
+      owner: currentUser.uid, n: mini.n, cs: mini.cs, s: mini.s, u: new Date().toISOString()
     });
   }
 
   function removeShared(pl) {
     if (pl && pl.shareId && currentUser && dbAPI) {
       dbAPI.deleteDoc(dbAPI.doc(dbAPI.db, 'shared', pl.shareId)).catch(function (e) { console.error(e); });
+      dbAPI.deleteDoc(dbAPI.doc(dbAPI.db, 'explore_playlists', pl.shareId)).catch(function (e) { console.error(e); });
     }
   }
 
   function loadShared(id) {
     if (!/^[a-z0-9]{6,12}$/.test(id)) { showError('無效的分享連結'); return; }
     if (!dbAPI) return;
-    dbAPI.getDoc(dbAPI.doc(dbAPI.db, 'shared', id)).then(function (snap) {
+    dbAPI.getDoc(dbAPI.doc(dbAPI.db, 'shared', id)).then(async function (snap) {
       if (location.hash !== '#s/' + id) return;
-      if (!snap.exists()) { showError('找不到這份歌單，連結可能已失效。'); return; }
+      if (!snap.exists()) { showError('此歌單已被下架或刪除。'); return; }
       var d = snap.data();
-      showPlayView(encodePlaylist(unpackPayload({ n: d.n, s: d.s })), false, id);
+      showPlayView(encodePlaylist(unpackPayload({ n: d.n, cs: d.cs, s: d.s })), false, id);
+      
+      try {
+        var expRef = dbAPI.doc(dbAPI.db, 'explore_playlists', id);
+        var expSnap = await dbAPI.getDoc(expRef);
+        if (expSnap.exists()) {
+          var currentViews = expSnap.data().views || 0;
+          await dbAPI.setDoc(expRef, { views: currentViews + 1 }, { merge: true });
+        }
+      } catch (err) {
+        console.warn('觀看次數更新跳過:', err);
+      }
     }).catch(function (e) { showError('無法讀取歌單：' + (e.code || e.message)); });
+  }
+
+  function applyVinylCustomStyle(styleObj) {
+    var viewPlay = $('bg-base'); // 自訂背景畫在特效下方，避免蓋住 #bg-fx
+    var labelEl = $('label');
+    var vinylEl = document.querySelector('.vinyl');
+    if (!viewPlay) return;
+
+    styleObj = styleObj || {};
+
+    if (vinylEl && styleObj.vinylColor) {
+      vinylEl.style.backgroundColor = styleObj.vinylColor;
+    }
+
+    if (labelEl) {
+      if (styleObj.centerColor) {
+        labelEl.style.backgroundColor = styleObj.centerColor;
+      }
+    }
+
+    if (styleObj.bgType === 'image' && styleObj.bgImage) {
+      viewPlay.style.backgroundImage = 'url("' + styleObj.bgImage + '")';
+      viewPlay.style.backgroundSize = 'cover';
+      viewPlay.style.backgroundPosition = 'center';
+    } else if (styleObj.bgColor) {
+      viewPlay.style.backgroundImage = 'none';
+      viewPlay.style.backgroundColor = styleObj.bgColor;
+    } else {
+      viewPlay.style.backgroundImage = 'none';
+      viewPlay.style.backgroundColor = '';
+    }
+  }
+
+  function resetVinylCustomStyle() {
+    var viewPlay = $('bg-base'); // 自訂背景畫在特效下方，避免蓋住 #bg-fx
+    var vinylEl = document.querySelector('.vinyl');
+    if (viewPlay) {
+      viewPlay.style.backgroundImage = '';
+      viewPlay.style.backgroundColor = '';
+    }
+    if (vinylEl) {
+      vinylEl.style.backgroundColor = '';
+    }
   }
 
   function showPlayView(code, isPreview, sid) {
@@ -667,6 +1155,9 @@
 
     if (!same) currentIndex = 0;
     show('viewPlay');
+    
+    applyVinylCustomStyle(playlist.customStyle);
+
     renderPlayMeta();
     renderDrawer();
     if (!same) initYTPlayer();
@@ -699,22 +1190,31 @@
     if ($('anime')) $('anime').textContent = s.anime || '';
     if ($('title')) $('title').textContent = s.title || '未命名歌曲';
     if ($('artist')) $('artist').textContent = s.artist || '';
+    
     var url = thumbOf(s);
-    if ($('label')) $('label').style.backgroundImage = url ? 'url("' + url + '")' : '';
+    if ($('label')) {
+      var customCenterColor = (playlist && playlist.customStyle && playlist.customStyle.centerColor) ? playlist.customStyle.centerColor : '';
+      if (customCenterColor) {
+        $('label').style.backgroundImage = 'none';
+        $('label').style.backgroundColor = customCenterColor;
+      } else {
+        $('label').style.backgroundImage = url ? 'url("' + url + '")' : '';
+      }
+    }
     
     updateMediaSession();
-    if ($('prevArrow')) $('prevArrow').classList.toggle('disabled', currentIndex === 0);
-    if ($('nextArrow')) $('nextArrow').classList.toggle('disabled', currentIndex >= playlist.songs.length - 1);
-    if ($('prevBtn')) $('prevBtn').disabled = currentIndex === 0;
-    if ($('nextBtn')) $('nextBtn').disabled = currentIndex >= playlist.songs.length - 1;
+    if ($('prevArrow')) $('prevArrow').classList.toggle('disabled', playMode === 'off' && currentIndex === 0);
+    if ($('nextArrow')) $('nextArrow').classList.toggle('disabled', playMode === 'off' && currentIndex >= playlist.songs.length - 1);
+    if ($('prevBtn')) $('prevBtn').disabled = playMode === 'off' && currentIndex === 0;
+    if ($('nextBtn')) $('nextBtn').disabled = playMode === 'off' && currentIndex >= playlist.songs.length - 1;
   }
 
   function initYTPlayer() {
+    if (isPlayHidden()) return;
     var s = playlist.songs[currentIndex];
     if (!s) return;
     var vid = parseVideoId(s.videoId);
 
-    // 如果 Player 已存在且可用，直接載入新影片
     if (player && player.loadVideoById) {
       try {
         player.loadVideoById(vid);
@@ -726,7 +1226,6 @@
       return;
     }
 
-    // 如果 API 還沒載入
     if (!ytApiReady) {
       if (!window._ytLoading) {
         window._ytLoading = true;
@@ -734,16 +1233,15 @@
         tag.src = 'https://www.youtube.com/iframe_api';
         document.head.appendChild(tag);
       }
-      // 等待 API Ready
       window.onYouTubeIframeAPIReady = function () {
         window._ytLoading = false;
         ytApiReady = true;
+        if (isPlayHidden()) return;
         createYTPlayer(parseVideoId(playlist.songs[currentIndex].videoId));
       };
       return;
     }
 
-    // API 已載入但 Player 未建立
     createYTPlayer(vid);
   }
 
@@ -755,7 +1253,6 @@
   }
 
   function createYTPlayer(videoId) {
-    // 確保容器存在
     var host = $('ytHost');
     if (!host) return;
 
@@ -782,12 +1279,20 @@
   }
 
   function onYTReady() {
+    if (isPlayHidden()) { 
+      destroyPlayer();
+      if ($('tapPrompt')) $('tapPrompt').hidden = true;
+      return; 
+    }
     if ($('dur')) $('dur').textContent = fmtTime(player.getDuration());
     try { player.playVideo(); } catch (e) {}
 
     clearTimeout(tapTimer);
     tapTimer = setTimeout(function () {
-      if (!player || !player.getPlayerState) return;
+      if (!player || !player.getPlayerState || isPlayHidden()) {
+        if ($('tapPrompt')) $('tapPrompt').hidden = true;
+        return;
+      }
       if (player.getPlayerState() !== 1) {
         if ($('tapPrompt')) $('tapPrompt').hidden = false;
       }
@@ -796,6 +1301,11 @@
 
   function onYTStateChange(e) {
     var st = e.data;
+    if (isPlayHidden()) { 
+      destroyPlayer();
+      if ($('tapPrompt')) $('tapPrompt').hidden = true;
+      return; 
+    }
     if (st === 1) {
       document.body.classList.add('playing');
       if ($('playBtn')) $('playBtn').textContent = '❚❚';
@@ -827,7 +1337,7 @@
   }
 
   function goToSong(i) {
-    if (i < 0 || i >= playlist.songs.length) return;
+    if (isPlayHidden() || i < 0 || i >= playlist.songs.length) return;
     currentIndex = i;
     var s = playlist.songs[i];
     renderPlayMeta();
@@ -838,7 +1348,6 @@
     lastSec = -1;
     var vid = parseVideoId(s.videoId);
     
-    // 優先嘗試載入，失敗則重建
     if (player && player.loadVideoById) {
       try {
         player.loadVideoById(vid);
@@ -915,9 +1424,7 @@
     if (swipeBound || !vinylPlinth || !vinyl) return;
     swipeBound = true;
 
-
     var startX = 0, startY = 0, isSwiping = false;
-
 
     vinylPlinth.addEventListener('touchstart', function (e) {
       startX = e.touches[0].clientX;
@@ -947,9 +1454,9 @@
       vinyl.style.transform = 'translateX(0) rotate(0) translateZ(0)';
 
       if (isSwiping && Math.abs(diffX) > 50 && Math.abs(diffY) < 80) {
-        if (diffX > 0 && currentIndex > 0) {
+        if (diffX > 0) {
           goToSong(pickPrev());
-        } else if (diffX < 0 && currentIndex < playlist.songs.length - 1) {
+        } else if (diffX < 0) {
           goToSong(pickNext(false));
         }
       }
@@ -976,6 +1483,7 @@
 
     if ($('tapPrompt')) $('tapPrompt').addEventListener('click', function () {
       $('tapPrompt').hidden = true;
+      if (isPlayHidden()) return;
       if (player && player.playVideo) player.playVideo();
     });
 
@@ -1134,14 +1642,12 @@
     sec.hidden = !shown;
   }
 
-  /* ============ 播放模式 / 睡眠定時 / 外觀 ============ */
+  /* ============ 主題顏色設定 ============ */
   var MODES = [['off', '➡️ 順序'], ['all', '🔁 循環'], ['one', '🔂 單曲'], ['shuffle', '🔀 隨機']];
   var playMode = 'off';
   var SLEEP_OPTS = [0, 15, 30, 60], sleepIdx = 0, sleepAt = 0, sleepTick = null;
   var ACCENTS = [['青', '#00e5ff'], ['櫻', '#ff6fb5'], ['紫', '#a78bfa'], ['琥珀', '#ffb020'], ['薄荷', '#34d399'], ['紅蓮', '#ff4757']];
-  var VINYLS = [['經典黑', '#16161a'], ['血紅', '#7a1220'], ['冰藍', '#1c5f8a'], ['粉紅', '#a8326f'], ['金', '#8a6a1c'], ['紫', '#4b2a8a']];
-  var LABELS = [['cover', '封面圖'], ['solid', '純色'], ['gradient', '漸層']];
-  var THEME_DEFAULT = { accent: '#00e5ff', vinyl: '#16161a', groove: 16, label: 'cover' };
+  var THEME_DEFAULT = { accent: '#00e5ff' };
   var theme = Object.assign({}, THEME_DEFAULT);
 
   function pickNext(auto) {
@@ -1199,13 +1705,81 @@
     st.setProperty('--accent', th.accent);
     st.setProperty('--accent-rgb', c);
     st.setProperty('--accent-dim', 'rgba(' + c + ',.2)');
-    st.setProperty('--vinyl-a', th.vinyl);
-    st.setProperty('--groove', (th.groove / 100).toFixed(2));
-    document.body.setAttribute('data-label', th.label);
   }
 
   function saveTheme() {
     try { localStorage.setItem('anime-vinyl:theme', JSON.stringify(theme)); } catch (e) {}
+  }
+
+  // 套用氛圍特效的函式
+  var fxTimer = null;
+
+  function stopFxLoop() {
+    if (fxTimer) { clearTimeout(fxTimer); fxTimer = null; }
+  }
+
+  // 雨打玻璃：在隨機位置濺開一圈水波，偶爾留下一顆會緩緩滑落的水珠
+  function spawnSplash(fx) {
+    var x = Math.random() * 100, y = 8 + Math.random() * 80;
+    var s = document.createElement('span');
+    s.className = 'splash';
+    s.style.setProperty('--x', x + '%');
+    s.style.setProperty('--y', y + '%');
+    s.style.setProperty('--z', (22 + Math.random() * 34) + 'px');
+    s.addEventListener('animationend', function () { s.remove(); });
+    fx.appendChild(s);
+
+    if (Math.random() < 0.4) {
+      var b = document.createElement('span');
+      b.className = 'bead';
+      b.style.setProperty('--x', x + '%');
+      b.style.setProperty('--y', y + '%');
+      b.style.setProperty('--slide', (14 + Math.random() * 26) + 'vh');
+      b.style.setProperty('--d', (4 + Math.random() * 4) + 's');
+      b.addEventListener('animationend', function () { b.remove(); });
+      fx.appendChild(b);
+    }
+  }
+
+  function startSplashLoop(fx) {
+    stopFxLoop();
+    (function tick() {
+      fxTimer = setTimeout(function () {
+        if (!document.hidden && fx.childElementCount < 120) spawnSplash(fx);
+        tick();
+      }, 180 + Math.random() * 260);
+    })();
+  }
+
+  function applyAtmosphere(atm) {
+    document.body.className = document.body.className.replace(/\batm-\S+/g, '').trim();
+    if (atm && atm !== 'default') {
+      document.body.classList.add('atm-' + atm);
+    }
+
+    stopFxLoop();
+    var fx = $('bg-fx');
+    if (!fx) return;
+    fx.textContent = '';
+    var cfg = { sakura: ['petal', 16], rain: ['drop', 28] }[atm];
+    if (!cfg) return;
+    var frag = document.createDocumentFragment();
+    for (var i = 0; i < cfg[1]; i++) {
+      var el = document.createElement('span');
+      el.className = cfg[0];
+      if (atm === 'sakura') {
+        el.style.setProperty('--s', (9 + Math.random() * 8) + 'px');
+        el.style.setProperty('--d', (7 + Math.random() * 7) + 's');
+      } else {
+        el.style.setProperty('--h', (30 + Math.random() * 30) + 'px');
+        el.style.setProperty('--d', (1.2 + Math.random() * 0.9) + 's');
+      }
+      el.style.setProperty('--x', (Math.random() * 100) + '%');
+      el.style.setProperty('--delay', (-Math.random() * 12) + 's'); // 負值：一開始就分散在畫面各處
+      frag.appendChild(el);
+    }
+    fx.appendChild(frag);
+    if (atm === 'rain') startSplashLoop(fx);
   }
 
   function bindExtras() {
@@ -1213,15 +1787,13 @@
       var m = localStorage.getItem('anime-vinyl:mode');
       if (MODES.some(function (x) { return x[0] === m; })) playMode = m;
       var t = JSON.parse(localStorage.getItem('anime-vinyl:theme'));
-      if (t) {
-        var hex = /^#[0-9a-f]{6}$/i;
-        if (hex.test(t.accent)) theme.accent = t.accent;
-        if (hex.test(t.vinyl)) theme.vinyl = t.vinyl;
-        if (t.groove >= 0 && t.groove <= 50) theme.groove = +t.groove;
-        if (LABELS.some(function (x) { return x[0] === t.label; })) theme.label = t.label;
-      }
+      if (t && /^#[0-9a-f]{6}$/i.test(t.accent)) theme.accent = t.accent;
     } catch (e) {}
     applyTheme();
+
+    // 載入儲存的氛圍特效
+    var savedAtm = localStorage.getItem('anime-vinyl:atmosphere') || 'default';
+    applyAtmosphere(savedAtm);
 
     var modeBtn = $('modeBtn');
     function showMode() {
@@ -1235,67 +1807,203 @@
       playMode = MODES[(i + 1) % MODES.length][0];
       try { localStorage.setItem('anime-vinyl:mode', playMode); } catch (e) {}
       showMode();
+      if (playlist) renderPlayMeta();
     });
 
-    $('sleepBtn').addEventListener('click', function () {
-      sleepIdx = (sleepIdx + 1) % SLEEP_OPTS.length;
-      var min = SLEEP_OPTS[sleepIdx];
-      setSleep(min);
-      sleepIdx = SLEEP_OPTS.indexOf(min);
-      if (min) toast('將在 ' + min + ' 分鐘後停止播放'); else toast('已取消睡眠定時');
-    });
+    if ($('sleepBtn')) {
+      $('sleepBtn').addEventListener('click', function () {
+        sleepIdx = (sleepIdx + 1) % SLEEP_OPTS.length;
+        var min = SLEEP_OPTS[sleepIdx];
+        setSleep(min);
+        sleepIdx = SLEEP_OPTS.indexOf(min);
+        if (min) toast('將在 ' + min + ' 分鐘後停止播放'); else toast('已取消睡眠定時');
+      });
+    }
     document.addEventListener('visibilitychange', function () { if (!document.hidden) tickSleep(); });
 
-    var accentBox = $('accentSwatches'), vinylBox = $('vinylSwatches'), seg = $('labelSeg');
-    var accentPick = $('accentPicker'), vinylPick = $('vinylPicker'), grooveRange = $('grooveRange');
+    // 氛圍特效切換按鈕
+    var atmSeg = $('atmosphereSeg');
+    if (atmSeg) {
+      var btns = atmSeg.querySelectorAll('button');
+      
+      function updateAtmUI() {
+        var current = localStorage.getItem('anime-vinyl:atmosphere') || 'default';
+        btns.forEach(function (b) {
+          b.classList.toggle('active', b.dataset.atm === current);
+        });
+      }
+      updateAtmUI();
+
+      btns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var atm = btn.dataset.atm;
+          applyAtmosphere(atm);
+          localStorage.setItem('anime-vinyl:atmosphere', atm);
+          updateAtmUI();
+        });
+      });
+    }
+
+    var accentBox = $('accentSwatches');
+    var accentPick = $('accentPicker');
 
     function refreshUI() {
-      Array.prototype.forEach.call(accentBox.children, function (b) { b.classList.toggle('active', b.dataset.c === theme.accent); });
-      Array.prototype.forEach.call(vinylBox.children, function (b) { b.classList.toggle('active', b.dataset.c === theme.vinyl); });
-      Array.prototype.forEach.call(seg.children, function (b) { b.classList.toggle('active', b.dataset.k === theme.label); });
-      if (accentPick.value !== theme.accent) accentPick.value = theme.accent;
-      if (vinylPick.value !== theme.vinyl) vinylPick.value = theme.vinyl;
-      grooveRange.value = theme.groove;
+      if (accentBox) {
+        Array.prototype.forEach.call(accentBox.children, function (b) { b.classList.toggle('active', b.dataset.c === theme.accent); });
+      }
+      if (accentPick && accentPick.value !== theme.accent) accentPick.value = theme.accent;
     }
+
     function change() { applyTheme(); saveTheme(); refreshUI(); }
 
-    function addSwatches(box, items, key) {
-      box.innerHTML = '';
-      items.forEach(function (it) {
+    if (accentBox) {
+      accentBox.innerHTML = '';
+      ACCENTS.forEach(function (it) {
         var b = document.createElement('button');
         b.type = 'button';
         b.className = 'swatch';
         b.dataset.c = it[1];
         b.setAttribute('aria-label', it[0]);
         b.style.background = it[1];
-        b.addEventListener('click', function () { theme[key] = it[1]; change(); });
-        box.appendChild(b);
+        b.addEventListener('click', function () { theme.accent = it[1]; change(); });
+        accentBox.appendChild(b);
       });
     }
-    addSwatches(accentBox, ACCENTS, 'accent');
-    addSwatches(vinylBox, VINYLS, 'vinyl');
-    seg.innerHTML = '';
-    LABELS.forEach(function (it) {
-      var b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = it[1];
-      b.dataset.k = it[0];
-      b.addEventListener('click', function () { theme.label = it[0]; change(); });
-      seg.appendChild(b);
-    });
-    accentPick.addEventListener('input', function () { theme.accent = accentPick.value; change(); });
-    vinylPick.addEventListener('input', function () { theme.vinyl = vinylPick.value; change(); });
-    grooveRange.addEventListener('input', function () { theme.groove = +grooveRange.value; change(); });
-    $('themeReset').addEventListener('click', function () { theme = Object.assign({}, THEME_DEFAULT); change(); });
+
+    if (accentPick) accentPick.addEventListener('input', function () { theme.accent = accentPick.value; change(); });
+    if ($('themeReset')) $('themeReset').addEventListener('click', function () { theme = Object.assign({}, THEME_DEFAULT); change(); });
     refreshUI();
 
     var modal = $('themeModal');
-    $('themeBtn').addEventListener('click', function () { refreshUI(); modal.hidden = false; });
-    $('themeDone').addEventListener('click', function () { modal.hidden = true; });
-    modal.addEventListener('click', function (e) { if (e.target === modal) modal.hidden = true; });
+    function openThemeModal() {
+      refreshUI();
+      if (modal) {
+        modal.hidden = false;
+        requestAnimationFrame(() => modal.classList.add('show'));
+      }
+    }
+
+    function closeThemeModal() {
+      if (modal) {
+        modal.classList.remove('show');
+        setTimeout(() => { modal.hidden = true; }, 300);
+      }
+    }
+
+    if ($('themeBtn')) $('themeBtn').addEventListener('click', openThemeModal);
+    if ($('themeDone')) $('themeDone').addEventListener('click', closeThemeModal);
+    if (modal) modal.addEventListener('click', function (e) { if (e.target === modal) closeThemeModal(); });
+
+    bindVinylStyleModal();
+  }
+
+  /* ============ 自訂唱片風格模組與綁定 ============ */
+  function bindVinylStyleModal() {
+    var modal = $('vinylStyleModal');
+    var btn = $('themeBtnPlay');
+
+    if (!modal || !btn) return;
+
+    function openModal() {
+      if (!playlist) return;
+      if (!playlist.customStyle) {
+        playlist.customStyle = { vinylColor: '#16161a', centerColor: '', bgType: 'color', bgColor: '#0a0a0c', bgImage: '' };
+      }
+
+      if ($('vinylColorPicker')) $('vinylColorPicker').value = playlist.customStyle.vinylColor || '#16161a';
+      if ($('centerColorPicker')) $('centerColorPicker').value = playlist.customStyle.centerColor || '#000000';
+      if ($('bgColorPicker')) $('bgColorPicker').value = playlist.customStyle.bgColor || '#0a0a0c';
+
+      modal.hidden = false;
+      requestAnimationFrame(() => modal.classList.add('show'));
+    }
+
+    function closeModal() {
+      modal.classList.remove('show');
+      setTimeout(() => { modal.hidden = true; }, 300);
+    }
+
+    btn.addEventListener('click', openModal);
+    if ($('vinylStyleDone')) $('vinylStyleDone').addEventListener('click', closeModal);
+    modal.addEventListener('click', function (e) { if (e.target === modal) closeModal(); });
+
+    if ($('vinylColorPicker')) {
+      $('vinylColorPicker').addEventListener('input', function (e) {
+        if (!playlist.customStyle) playlist.customStyle = {};
+        playlist.customStyle.vinylColor = e.target.value;
+        applyVinylCustomStyle(playlist.customStyle);
+        saveDraft();
+      });
+    }
+
+    if ($('centerColorPicker')) {
+      $('centerColorPicker').addEventListener('input', function (e) {
+        if (!playlist.customStyle) playlist.customStyle = {};
+        playlist.customStyle.centerColor = e.target.value;
+        renderPlayMeta();
+        saveDraft();
+      });
+    }
+
+    if ($('resetCenterColorBtn')) {
+      $('resetCenterColorBtn').addEventListener('click', function () {
+        if (!playlist.customStyle) playlist.customStyle = {};
+        playlist.customStyle.centerColor = '';
+        renderPlayMeta();
+        saveDraft();
+        toast('已重設為歌曲封面');
+      });
+    }
+
+    if ($('bgColorPicker')) {
+      $('bgColorPicker').addEventListener('input', function (e) {
+        if (!playlist.customStyle) playlist.customStyle = {};
+        playlist.customStyle.bgType = 'color';
+        playlist.customStyle.bgColor = e.target.value;
+        applyVinylCustomStyle(playlist.customStyle);
+        saveDraft();
+      });
+    }
+
+    if ($('bgImageInput')) {
+      $('bgImageInput').addEventListener('change', function (e) {
+        var file = e.target.files[0];
+        if (!file) return;
+        if (file.size > 2 * 1024 * 1024) {
+          toast('圖片檔案過大，請選擇 2MB 以下的圖片');
+          return;
+        }
+        var reader = new FileReader();
+        reader.onload = function (evt) {
+          if (!playlist.customStyle) playlist.customStyle = {};
+          playlist.customStyle.bgType = 'image';
+          playlist.customStyle.bgImage = evt.target.result;
+          applyVinylCustomStyle(playlist.customStyle);
+          saveDraft();
+          toast('已成功上傳自訂背景');
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    if ($('resetBgBtn')) {
+      $('resetBgBtn').addEventListener('click', function () {
+        if (!playlist.customStyle) playlist.customStyle = {};
+        playlist.customStyle.bgType = 'color';
+        playlist.customStyle.bgColor = '#0a0a0c';
+        playlist.customStyle.bgImage = '';
+        applyVinylCustomStyle(playlist.customStyle);
+        saveDraft();
+        toast('已重設為預設背景');
+      });
+    }
   }
 
   function bindEditorControls() {
+    if ($('playlistNick')) $('playlistNick').addEventListener('input', function (e) {
+      var pl = getCurrentPlaylist();
+      if (pl) { pl.nick = e.target.value.slice(0, 20); markDirty(); }
+    });
     if ($('createPlaylistBtn')) $('createPlaylistBtn').addEventListener('click', function () {
       if (!currentUser) return;
       var newPl = createEmptyPlaylist('新歌單 ' + (state.playlists.length + 1));
@@ -1309,6 +2017,15 @@
       var pl = getCurrentPlaylist();
       if (pl) {
         pl.name = e.target.value;
+        markDirty();
+      }
+    });
+
+    if ($('playlistIsPublic')) $('playlistIsPublic').addEventListener('change', function (e) {
+      var pl = getCurrentPlaylist();
+      if (pl) {
+        pl.isPublic = e.target.checked;
+        syncPublicUI(pl);
         markDirty();
       }
     });
@@ -1355,10 +2072,8 @@
       var url, tip;
       if (currentUser && dbAPI && cloudReady) {
         try {
-          if (!pl.shareId) {
-            pl.shareId = (Math.random().toString(36).slice(2) + Date.now().toString(36)).slice(0, 8);
-            markDirty();
-          }
+          if (!pl.shareId) pl.shareId = newShareId();
+          if (pl.linked !== true) { pl.linked = true; markDirty(); }
           await publishShared(pl);
           saveDraftToCloud(true);
           url = base + '#s/' + pl.shareId;
@@ -1533,10 +2248,17 @@
 
   function updateAuthUI(user) {
     currentUser = user;
-    ['sleepBtn', 'themeBtn'].forEach(function (id) { if ($(id)) $(id).hidden = !user; });
+    ['sleepBtn', 'themeBtn', 'themeBtnPlay'].forEach(function (id) { if ($(id)) $(id).hidden = !user; });
     if (!user) {
       setSleep(0);
-      if ($('themeModal')) $('themeModal').hidden = true;
+      if ($('themeModal')) {
+        $('themeModal').classList.remove('show');
+        $('themeModal').hidden = true;
+      }
+      if ($('vinylStyleModal')) {
+        $('vinylStyleModal').classList.remove('show');
+        $('vinylStyleModal').hidden = true;
+      }
     }
     applyTheme();
     
@@ -1557,7 +2279,7 @@
       if ($('userAvatarPlay')) $('userAvatarPlay').src = avatarUrl;
       
       if ($('userName')) $('userName').textContent = nameStr;
-      if ($('userEmail')) $('userEmail').textContent = user.email || '';
+      if ($('userEmail')) $('userEmail').textContent = (user.email || '') + ' · UID: ' + user.uid;
       if ($('userNamePlay')) $('userNamePlay').textContent = nameStr;
       
       if ($('backLink')) $('backLink').hidden = false;
@@ -1569,7 +2291,6 @@
       playHistory = loadHistory();
       listenDraftFromCloud();
     } else {
-      // 登出時取消監聽
       if (unsubscribeSnapshot) {
         unsubscribeSnapshot();
         unsubscribeSnapshot = null;
@@ -1640,7 +2361,9 @@
         authAPI.reauthenticateWithPopup(currentUser, authAPI.provider)
           .then(function () {
             return Promise.all(state.playlists.filter(function (p) { return p.shareId; }).map(function (p) {
-              return dbAPI.deleteDoc(dbAPI.doc(dbAPI.db, 'shared', p.shareId));
+              return Promise.all(['shared', 'explore_playlists'].map(function (col) {
+                return dbAPI.deleteDoc(dbAPI.doc(dbAPI.db, col, p.shareId)).catch(function () {});
+              }));
             }));
           })
           .then(function () { return dbAPI.deleteDoc(docRef); })
@@ -1676,6 +2399,8 @@
     bindPlayControls();
     bindAuthControls();
     bindDeleteControls();
+    bindNfcControls();
+    bindExploreControls();
     bindSeek();
     buildEq();
     bindZoomLock();
