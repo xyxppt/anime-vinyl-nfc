@@ -1413,7 +1413,7 @@
       if (!window._ytLoading) {
         window._ytLoading = true;
         var tag = document.createElement('script');
-        tag.src = 'https://www.youtube-nocookie.com/iframe_api';
+        tag.src = 'https://www.youtube.com/iframe_api';
         document.head.appendChild(tag);
       }
       window.onYouTubeIframeAPIReady = function () {
@@ -1448,7 +1448,6 @@
     try {
       player = new YT.Player('ytHost', {
         videoId: videoId,
-        host: 'https://www.youtube-nocookie.com',
         playerVars: vars,
         events: {
           onReady: onYTReady,
