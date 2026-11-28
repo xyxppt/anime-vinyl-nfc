@@ -11,6 +11,179 @@
   var seeking = false;
   var userPaused = false;     // 使用者（按鈕、鎖屏、耳機）或睡眠定時主動暫停
   var resumeTries = 0;        // 背景被系統暫停後，自動恢復的嘗試次數
+
+  /* ============ 管理員功能開關 ============ */
+  // ★ 把你自己的 Firebase UID 填在這裡（可填多個）。
+  //   登入後，在設定頁帳號資訊那行「email · UID: xxxx」，UID 後面那串就是。
+  var ADMIN_UIDS = ['CHcuRjAB6eWdmIiV9QGH209mSa93'];
+
+  var FEATURE_DEFS = [
+    { key: 'explore', label: '發布歌單到探索廣場', blockMsg: '探索廣場目前暫停接受新的歌單上傳，請稍後再試。' },
+    { key: 'share',   label: '分享短網址（上傳分享歌單）', blockMsg: '短網址分享目前暫停，請稍後再試。' },
+    { key: 'sync',    label: '雲端同步歌單', blockMsg: '雲端同步目前暫停，歌單暫時只會存在這支裝置上。' },
+    { key: 'poster',  label: '電影特典回報', blockMsg: '特典回報目前暫停，請稍後再試。' }
+  ];
+  var features = {};
+  FEATURE_DEFS.forEach(function (d) { features[d.key] = { enabled: true, blockMsg: d.blockMsg, notice: '' }; });
+  var featuresUnsub = null;
+  var blockedNotified = {};
+
+  function isAdminUser() { return !!(currentUser && ADMIN_UIDS.indexOf(currentUser.uid) >= 0); }
+  function featureAllowed(key) { return isAdminUser() || !features[key] || features[key].enabled; }
+
+  function mergeFeatures(data) {
+    FEATURE_DEFS.forEach(function (d) {
+      var s = data && data[d.key];
+      features[d.key] = {
+        enabled: !s || s.enabled !== false,
+        blockMsg: (s && typeof s.blockMsg === 'string' && s.blockMsg.trim()) ? s.blockMsg : d.blockMsg,
+        notice: (s && typeof s.notice === 'string') ? s.notice : ''
+      };
+      if (features[d.key].enabled) delete blockedNotified[d.key];
+    });
+  }
+
+  function watchFeatures() {
+    if (featuresUnsub || !dbAPI || !dbAPI.onSnapshot) return;
+    try {
+      featuresUnsub = dbAPI.onSnapshot(
+        dbAPI.doc(dbAPI.db, 'config', 'features'),
+        function (snap) { mergeFeatures(snap && snap.exists() ? snap.data() : null); },
+        function (err) { console.warn('功能開關讀取失敗，使用預設值', err); }
+      );
+    } catch (e) { console.warn(e); }
+  }
+
+  function fmEl(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;   // 一律用 textContent，避免 XSS
+    return e;
+  }
+
+  // 彈窗：opts = { title, msg, confirm }；resolve(true/false)
+  function showFeatureModal(opts) {
+    return new Promise(function (resolve) {
+      var overlay = fmEl('div', 'fm-overlay');
+      var box = fmEl('div', 'fm-box');
+      box.setAttribute('role', 'dialog');
+      box.setAttribute('aria-modal', 'true');
+      box.appendChild(fmEl('h3', '', opts.title || '提示'));
+      box.appendChild(fmEl('p', 'fm-msg', opts.msg || ''));
+      var actions = fmEl('div', 'fm-actions');
+      function close(v) { document.removeEventListener('keydown', onKey); overlay.remove(); resolve(v); }
+      function onKey(e) { if (e.key === 'Escape') close(false); }
+      if (opts.confirm) {
+        var cancel = fmEl('button', 'fm-btn ghost', '取消');
+        cancel.type = 'button';
+        cancel.addEventListener('click', function () { close(false); });
+        actions.appendChild(cancel);
+      }
+      var ok = fmEl('button', 'fm-btn', opts.confirm ? '我知道了，繼續' : '知道了');
+      ok.type = 'button';
+      ok.addEventListener('click', function () { close(true); });
+      actions.appendChild(ok);
+      box.appendChild(actions);
+      overlay.appendChild(box);
+      overlay.addEventListener('click', function (e) { if (e.target === overlay) close(false); });
+      document.addEventListener('keydown', onKey);
+      document.body.appendChild(overlay);
+      ok.focus();
+    });
+  }
+
+  // 使用者要做某個「上傳」前呼叫：resolve 'ok'（可繼續）／'blocked'（被停用，已顯示彈窗）／'cancel'（看過提示後按取消）
+  function featureGate(key) {
+    var f = features[key] || { enabled: true, blockMsg: '', notice: '' };
+    if (isAdminUser()) return Promise.resolve('ok');
+    if (!f.enabled) return showFeatureModal({ title: '功能暫停中', msg: f.blockMsg }).then(function () { return 'blocked'; });
+    if (f.notice && f.notice.trim()) {
+      return showFeatureModal({ title: '上傳前請注意', msg: f.notice, confirm: true })
+        .then(function (ok) { return ok ? 'ok' : 'cancel'; });
+    }
+    return Promise.resolve('ok');
+  }
+
+  // 背景自動流程被停用時，每個功能每次連線只用 toast 提醒一次，不跳彈窗打斷
+  function notifyBlockedOnce(key) {
+    if (blockedNotified[key] || !features[key]) return;
+    blockedNotified[key] = true;
+    toast('⚠️ ' + features[key].blockMsg, 5000);
+  }
+
+  // 給 poster.js 等其他檔案使用：var r = await window.AVFeatures.gate('poster'); if (r !== 'ok') return;
+  window.AVFeatures = { gate: featureGate, allowed: featureAllowed };
+
+  function openAdminPanel() {
+    if (!isAdminUser() || document.querySelector('.fm-admin')) return;
+    var overlay = fmEl('div', 'fm-overlay fm-admin');
+    var box = fmEl('div', 'fm-box fm-wide');
+    box.appendChild(fmEl('h3', '', '🛠 管理員：功能開關'));
+    box.appendChild(fmEl('p', 'fm-hint', '取消勾選＝一般使用者無法使用，並會看到「停用時訊息」。「上傳前提示」留空就不顯示；有填的話，使用者每次操作前都要先按確認。你本人不受限制。'));
+    var rows = {};
+    FEATURE_DEFS.forEach(function (d) {
+      var f = features[d.key];
+      var sec = fmEl('div', 'fm-sec');
+      var head = fmEl('label', 'fm-head');
+      var chk = document.createElement('input');
+      chk.type = 'checkbox'; chk.checked = f.enabled;
+      head.appendChild(chk);
+      head.appendChild(fmEl('span', '', ' 允許使用：' + d.label));
+      sec.appendChild(head);
+      sec.appendChild(fmEl('div', 'fm-lab', '停用時顯示的訊息'));
+      var t1 = document.createElement('textarea');
+      t1.rows = 2; t1.maxLength = 500; t1.value = f.blockMsg;
+      sec.appendChild(t1);
+      sec.appendChild(fmEl('div', 'fm-lab', '上傳前提示（留空＝不顯示）'));
+      var t2 = document.createElement('textarea');
+      t2.rows = 2; t2.maxLength = 500; t2.value = f.notice;
+      sec.appendChild(t2);
+      var pr = fmEl('div', 'fm-actions left');
+      var b1 = fmEl('button', 'fm-btn ghost', '預覽停用彈窗'); b1.type = 'button';
+      b1.addEventListener('click', function () { showFeatureModal({ title: '功能暫停中', msg: t1.value }); });
+      var b2 = fmEl('button', 'fm-btn ghost', '預覽提示彈窗'); b2.type = 'button';
+      b2.addEventListener('click', function () { showFeatureModal({ title: '上傳前請注意', msg: t2.value || '（目前沒有設定提示）', confirm: true }); });
+      pr.appendChild(b1); pr.appendChild(b2);
+      sec.appendChild(pr);
+      box.appendChild(sec);
+      rows[d.key] = { chk: chk, block: t1, notice: t2 };
+    });
+    var foot = fmEl('div', 'fm-actions');
+    var closeBtn = fmEl('button', 'fm-btn ghost', '關閉'); closeBtn.type = 'button';
+    closeBtn.addEventListener('click', function () { overlay.remove(); });
+    var saveBtn = fmEl('button', 'fm-btn', '儲存'); saveBtn.type = 'button';
+    saveBtn.addEventListener('click', function () {
+      var payload = { updatedAt: new Date().toISOString() };
+      FEATURE_DEFS.forEach(function (d) {
+        payload[d.key] = {
+          enabled: rows[d.key].chk.checked,
+          blockMsg: rows[d.key].block.value.trim().slice(0, 500) || d.blockMsg,
+          notice: rows[d.key].notice.value.trim().slice(0, 500)
+        };
+      });
+      saveBtn.disabled = true;
+      dbAPI.setDoc(dbAPI.doc(dbAPI.db, 'config', 'features'), payload)
+        .then(function () { mergeFeatures(payload); toast('✅ 已儲存，所有人即時生效'); })
+        .catch(function (e) { toast('儲存失敗：' + (e.code || e.message) + '（請確認 Firestore 規則已加入 config）', 6000); })
+        .then(function () { saveBtn.disabled = false; });
+    });
+    foot.appendChild(closeBtn); foot.appendChild(saveBtn);
+    box.appendChild(foot);
+    overlay.appendChild(box);
+    document.body.appendChild(overlay);
+  }
+
+  function renderAdminEntry() {
+    var old = $('adminEntryBtn');
+    if (!isAdminUser()) { if (old) old.remove(); return; }
+    if (old) return;
+    var anchor = $('userEmail');
+    if (!anchor || !anchor.parentNode) return;
+    var b = fmEl('button', 'admin-entry', '🛠 管理員面板');
+    b.id = 'adminEntryBtn'; b.type = 'button';
+    b.addEventListener('click', openAdminPanel);
+    anchor.parentNode.insertBefore(b, anchor.nextSibling);
+  }
   var playHistory = [];
   var unsubscribeSnapshot = null; 
 
@@ -124,6 +297,10 @@
   async function saveDraftToCloud(silent) {
     if (!currentUser || !dbAPI) return;
     if (!cloudReady) { if (!silent) toast('雲端尚未連線，請稍後再試'); return; }
+    if (!featureAllowed('sync')) {
+      if (silent) notifyBlockedOnce('sync'); else featureGate('sync');
+      return;
+    }
     try {
       var cp0 = getCurrentPlaylist();
       if (cp0 && cp0.isPublic) {
@@ -139,9 +316,10 @@
       
       var cp = getCurrentPlaylist();
       if (cp) {
-        if (cp.shareId && (cp.isPublic || cp.linked !== false)) publishShared(cp).catch(function (e) { console.error(e); });
+        if (featureAllowed('share') && cp.shareId && (cp.isPublic || cp.linked !== false)) publishShared(cp).catch(function (e) { console.error(e); });
         if (cp.isPublic) {
-          publishExplorePlaylist(cp).catch(function (e) { console.error(e); toast('⚠️ 廣場更新失敗：' + (e.code || e.message), 5000); });
+          if (featureAllowed('explore')) publishExplorePlaylist(cp).catch(function (e) { console.error(e); toast('⚠️ 廣場更新失敗：' + (e.code || e.message), 5000); });
+          else notifyBlockedOnce('explore');
         } else if (cp.explored && cp.shareId) {
           dbAPI.deleteDoc(dbAPI.doc(dbAPI.db, 'explore_playlists', cp.shareId))
             .then(function () {
@@ -2040,12 +2218,19 @@
     });
 
     if ($('playlistIsPublic')) $('playlistIsPublic').addEventListener('change', function (e) {
+      var box = e.target, want = box.checked;
       var pl = getCurrentPlaylist();
-      if (pl) {
-        pl.isPublic = e.target.checked;
+      if (!pl) return;
+      var apply = function () {
+        pl.isPublic = want;
         syncPublicUI(pl);
         markDirty();
-      }
+      };
+      if (!want) { apply(); return; }
+      featureGate('explore').then(function (r) {
+        if (r !== 'ok') { box.checked = false; return; }
+        apply();
+      });
     });
 
     if ($('saveBtn')) $('saveBtn').addEventListener('click', function () {
@@ -2087,8 +2272,14 @@
       var valid = pl.songs.filter(function (s) { return parseVideoId(s.videoId); });
       if (!valid.length) { toast('請先新增至少一首有 YouTube 影片 ID 的歌曲'); return; }
       var base = location.origin + location.pathname + location.search;
-      var url, tip;
-      if (currentUser && dbAPI && cloudReady) {
+      var url, tip, blockedShare = false;
+      var useCloud = !!(currentUser && dbAPI && cloudReady);
+      if (useCloud) {
+        var gate = await featureGate('share');
+        if (gate === 'cancel') return;
+        if (gate === 'blocked') { useCloud = false; blockedShare = true; }
+      }
+      if (useCloud) {
         try {
           if (!pl.shareId) pl.shareId = newShareId();
           if (pl.linked !== true) { pl.linked = true; markDirty(); }
@@ -2102,7 +2293,7 @@
         }
       } else {
         url = base + '#play/' + encodePlaylist(pl);
-        tip = '（雲端尚未連線，已產生完整長連結，內容不會隨編輯更新。）';
+        tip = blockedShare ? '（短網址分享目前暫停，已改為完整長連結，內容不會隨編輯更新。）' : '（雲端尚未連線，已產生完整長連結，內容不會隨編輯更新。）';
       }
       if ($('shareUrl')) $('shareUrl').value = url;
       if ($('shareBox')) $('shareBox').hidden = false;
@@ -2405,8 +2596,10 @@
     if (!window.firebaseAuth) return;
     authAPI = window.firebaseAuth;
     dbAPI = window.firebaseDB;
+    watchFeatures();
     authAPI.onAuthStateChanged(authAPI.auth, function(user) {
       updateAuthUI(user);
+      renderAdminEntry();
       route();
     });
   }
