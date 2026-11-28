@@ -9,6 +9,8 @@
   var dbAPI = null;
   var cloudReady = false;
   var seeking = false;
+  var userPaused = false;     // 使用者（按鈕、鎖屏、耳機）或睡眠定時主動暫停
+  var resumeTries = 0;        // 背景被系統暫停後，自動恢復的嘗試次數
   var playHistory = [];
   var unsubscribeSnapshot = null; 
 
@@ -1177,10 +1179,13 @@
   function bindMediaKeys() {
     if (!('mediaSession' in navigator)) return;
     var h = {
-      play: function () { if (player && player.playVideo) player.playVideo(); },
-      pause: function () { if (player && player.pauseVideo) player.pauseVideo(); },
+      play: function () { userPaused = false; if (player && player.playVideo) player.playVideo(); },
+      pause: function () { userPaused = true; if (player && player.pauseVideo) player.pauseVideo(); },
       previoustrack: function () { goToSong(pickPrev()); },
-      nexttrack: function () { goToSong(pickNext(false)); }
+      nexttrack: function () { goToSong(pickNext(false)); },
+      seekbackward: function (d) { if (player && player.seekTo) player.seekTo(Math.max(0, player.getCurrentTime() - ((d && d.seekOffset) || 10)), true); },
+      seekforward: function (d) { if (player && player.seekTo) player.seekTo(player.getCurrentTime() + ((d && d.seekOffset) || 10), true); },
+      seekto: function (d) { if (player && player.seekTo && d && d.seekTime != null) player.seekTo(d.seekTime, true); }
     };
     Object.keys(h).forEach(function (k) { try { navigator.mediaSession.setActionHandler(k, h[k]); } catch (e) {} });
   }
@@ -1306,7 +1311,17 @@
       if ($('tapPrompt')) $('tapPrompt').hidden = true;
       return; 
     }
+    try { if ('mediaSession' in navigator) navigator.mediaSession.playbackState = (st === 1) ? 'playing' : (st === 2 ? 'paused' : 'none'); } catch (err) {}
+    if (st === 2 && document.hidden && !userPaused && resumeTries < 3) {
+      // 畫面在背景時被系統／YouTube 自動暫停：不是使用者按的，就嘗試接著播
+      resumeTries++;
+      setTimeout(function () {
+        try { if (player && player.getPlayerState && player.getPlayerState() !== 1 && !userPaused) player.playVideo(); } catch (err) {}
+      }, 300);
+    }
     if (st === 1) {
+      resumeTries = 0;
+      userPaused = false;
       document.body.classList.add('playing');
       if ($('playBtn')) $('playBtn').textContent = '❚❚';
       if ($('tapPrompt')) $('tapPrompt').hidden = true;
@@ -1378,6 +1393,7 @@
         lastSec = sec;
         curEl.textContent = fmtTime(c);
         durEl.textContent = fmtTime(d);
+        try { if ('mediaSession' in navigator && navigator.mediaSession.setPositionState) navigator.mediaSession.setPositionState({ duration: d, playbackRate: 1, position: Math.min(c, d) }); } catch (err) {}
       }
     }, 250);
   }
@@ -1469,8 +1485,8 @@
     if (playBtn) playBtn.addEventListener('click', function () {
       if (!player || !player.playVideo) return;
       var st = player.getPlayerState();
-      if (st === 1) player.pauseVideo();
-      else player.playVideo();
+      if (st === 1) { userPaused = true; player.pauseVideo(); }
+      else { userPaused = false; player.playVideo(); }
     });
 
     if ($('prevArrow')) $('prevArrow').addEventListener('click', function () { goToSong(pickPrev()); });
@@ -1686,6 +1702,7 @@
     var left = sleepAt - Date.now();
     var b = $('sleepBtn');
     if (left <= 0) {
+      userPaused = true;
       if (player && player.pauseVideo) { player.pauseVideo(); if (player.setVolume) player.setVolume(100); }
       setSleep(0);
       toast('睡眠定時已到，晚安 🌙');
@@ -1793,6 +1810,7 @@
 
     // 載入儲存的氛圍特效
     var savedAtm = localStorage.getItem('anime-vinyl:atmosphere') || 'default';
+    if (savedAtm === 'pulse') { savedAtm = 'crt'; localStorage.setItem('anime-vinyl:atmosphere', 'crt'); }
     applyAtmosphere(savedAtm);
 
     var modeBtn = $('modeBtn');
@@ -1819,7 +1837,7 @@
         if (min) toast('將在 ' + min + ' 分鐘後停止播放'); else toast('已取消睡眠定時');
       });
     }
-    document.addEventListener('visibilitychange', function () { if (!document.hidden) tickSleep(); });
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) { resumeTries = 0; tickSleep(); } });
 
     // 氛圍特效切換按鈕
     var atmSeg = $('atmosphereSeg');
