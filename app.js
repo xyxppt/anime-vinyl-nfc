@@ -1712,34 +1712,74 @@
   }
 
   // 套用氛圍特效的函式
+  var fxTimer = null;
+
+  function stopFxLoop() {
+    if (fxTimer) { clearTimeout(fxTimer); fxTimer = null; }
+  }
+
+  // 雨打玻璃：在隨機位置濺開一圈水波，偶爾留下一顆會緩緩滑落的水珠
+  function spawnSplash(fx) {
+    var x = Math.random() * 100, y = 8 + Math.random() * 80;
+    var s = document.createElement('span');
+    s.className = 'splash';
+    s.style.setProperty('--x', x + '%');
+    s.style.setProperty('--y', y + '%');
+    s.style.setProperty('--z', (22 + Math.random() * 34) + 'px');
+    s.addEventListener('animationend', function () { s.remove(); });
+    fx.appendChild(s);
+
+    if (Math.random() < 0.4) {
+      var b = document.createElement('span');
+      b.className = 'bead';
+      b.style.setProperty('--x', x + '%');
+      b.style.setProperty('--y', y + '%');
+      b.style.setProperty('--slide', (14 + Math.random() * 26) + 'vh');
+      b.style.setProperty('--d', (4 + Math.random() * 4) + 's');
+      b.addEventListener('animationend', function () { b.remove(); });
+      fx.appendChild(b);
+    }
+  }
+
+  function startSplashLoop(fx) {
+    stopFxLoop();
+    (function tick() {
+      fxTimer = setTimeout(function () {
+        if (!document.hidden && fx.childElementCount < 120) spawnSplash(fx);
+        tick();
+      }, 180 + Math.random() * 260);
+    })();
+  }
+
   function applyAtmosphere(atm) {
     document.body.className = document.body.className.replace(/\batm-\S+/g, '').trim();
     if (atm && atm !== 'default') {
       document.body.classList.add('atm-' + atm);
     }
 
+    stopFxLoop();
     var fx = $('bg-fx');
     if (!fx) return;
     fx.textContent = '';
-    var cfg = { sakura: ['petal', 14], rain: ['drop', 40] }[atm];
+    var cfg = { sakura: ['petal', 16], rain: ['drop', 28] }[atm];
     if (!cfg) return;
     var frag = document.createDocumentFragment();
     for (var i = 0; i < cfg[1]; i++) {
       var el = document.createElement('span');
       el.className = cfg[0];
       if (atm === 'sakura') {
-        el.textContent = '\uD83C\uDF38';
-        el.style.setProperty('--s', (14 + Math.random() * 14) + 'px');
+        el.style.setProperty('--s', (9 + Math.random() * 8) + 'px');
         el.style.setProperty('--d', (7 + Math.random() * 7) + 's');
       } else {
-        el.style.setProperty('--h', (40 + Math.random() * 40) + 'px');
-        el.style.setProperty('--d', (0.6 + Math.random() * 0.5) + 's');
+        el.style.setProperty('--h', (30 + Math.random() * 30) + 'px');
+        el.style.setProperty('--d', (1.2 + Math.random() * 0.9) + 's');
       }
       el.style.setProperty('--x', (Math.random() * 100) + '%');
       el.style.setProperty('--delay', (-Math.random() * 12) + 's'); // 負值：一開始就分散在畫面各處
       frag.appendChild(el);
     }
     fx.appendChild(frag);
+    if (atm === 'rain') startSplashLoop(fx);
   }
 
   function bindExtras() {
