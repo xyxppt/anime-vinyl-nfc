@@ -32,7 +32,7 @@ main { width: 100%; display: flex; justify-content: center; position: relative; 
 .top-bar { width: 100%; display: flex; align-items: center; justify-content: space-between; position: relative; min-height: 40px; }
 .back-link { color: var(--text-muted); text-decoration: none; font-size: 14px; padding: 8px 12px 8px 0; border-radius: 8px; }
 .play-top-actions { display: flex; align-items: center; }
-.drawer-toggle { background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.1); color: var(--text-main); padding: 8px 16px; border-radius: 999px; font-size: 13px; cursor: pointer; backdrop-filter: blur(8px); }
+.drawer-toggle { background: rgba(18,20,26,.7); border: 1px solid rgba(255,255,255,.1); color: var(--text-main); padding: 8px 16px; border-radius: 999px; font-size: 13px; cursor: pointer; }
 
 .plinth-wrapper { position: relative; width: min(85vw, 340px); aspect-ratio: 1; display: flex; align-items: center; justify-content: center; margin-top: 10px; }
 .nav-arrow { position: absolute; top: 50%; transform: translateY(-50%); font-size: 24px; color: rgba(255, 255, 255, 0.2); cursor: pointer; padding: 15px; z-index: 10; transition: color 0.2s, opacity 0.2s; user-select: none; }
@@ -475,6 +475,9 @@ body[data-label="gradient"] .vinyl-label { background: conic-gradient(from 0deg,
    ===== 背景氛圍特效 (Atmosphere FX) =====
    ========================================= */
 
+#bg-base { position: fixed; inset: 0; z-index: 0; pointer-events: none; display: none; }
+body.play-mode #bg-base { display: block; }
+
 #bg-fx {
   position: fixed;
   inset: 0;
@@ -483,52 +486,31 @@ body[data-label="gradient"] .vinyl-label { background: conic-gradient(from 0deg,
   overflow: hidden;
 }
 
-/* 1. 雨夜 (Rainy Night) */
+/* 1. 雨夜 (Rainy Night) —— 雨滴由 JS 產生 .drop */
 body.atm-rain #bg-fx {
   background: linear-gradient(to bottom, rgba(10, 15, 30, 0.4), rgba(5, 5, 10, 0.8));
 }
-body.atm-rain #bg-fx::before {
-  content: "";
-  position: absolute;
-  top: -100%; left: -50%; width: 200%; height: 200%;
-  background-image: 
-    linear-gradient(to bottom, rgba(255,255,255,0) 0%, rgba(255,255,255,0.15) 50%, rgba(255,255,255,0) 100%),
-    linear-gradient(to bottom, rgba(255,255,255,0) 0%, rgba(255,255,255,0.1) 50%, rgba(255,255,255,0) 100%);
-  background-size: 2px 120px, 1px 80px;
-  background-repeat: repeat;
-  animation: rain-fall 0.4s linear infinite;
-  opacity: 0.6;
+.drop {
+  position: absolute; top: -10%; left: var(--x); width: 1px; height: var(--h);
+  background: linear-gradient(to bottom, rgba(255,255,255,0), rgba(190,210,255,.55));
+  animation: drop-fall var(--d) linear infinite; animation-delay: var(--delay);
+  will-change: transform;
 }
-@keyframes rain-fall {
-  0% { transform: translateY(0) rotate(10deg); }
-  100% { transform: translateY(100px) rotate(10deg); }
-}
+@keyframes drop-fall { to { transform: translate3d(-20px, 115vh, 0); } }
 
-/* 2. 櫻花 (Sakura) */
+/* 2. 櫻花 (Sakura) —— 花瓣由 JS 產生 .petal */
 body.atm-sakura #bg-fx {
   background: linear-gradient(to bottom, rgba(40, 10, 20, 0.3), rgba(10, 5, 10, 0.8));
 }
-body.atm-sakura #bg-fx::before {
-  content: "🌸";
-  position: absolute;
-  top: -10%; left: -10%; width: 120%; height: 120%;
-  font-size: 24px;
-  color: rgba(255, 180, 200, 0.8);
-  text-shadow: 0 0 10px rgba(255, 100, 150, 0.5);
-  animation: sakura-fall 8s linear infinite;
+.petal {
+  position: absolute; top: -8%; left: var(--x); font-size: var(--s);
+  animation: petal-fall var(--d) linear infinite; animation-delay: var(--delay);
+  will-change: transform;
 }
-body.atm-sakura #bg-fx::after {
-  content: "🌸";
-  position: absolute;
-  top: -20%; left: -20%; width: 140%; height: 140%;
-  font-size: 16px;
-  color: rgba(255, 200, 220, 0.6);
-  animation: sakura-fall 12s linear infinite reverse;
-  animation-delay: -5s;
-}
-@keyframes sakura-fall {
-  0% { transform: translateY(0) rotate(0deg); }
-  100% { transform: translateY(20vh) rotate(360deg); }
+@keyframes petal-fall {
+  0%   { transform: translate3d(0, 0, 0) rotate(0deg); }
+  50%  { transform: translate3d(30px, 55vh, 0) rotate(180deg); }
+  100% { transform: translate3d(-20px, 115vh, 0) rotate(360deg); }
 }
 
 /* 3. 賽博龐克 (Cyberpunk) */
@@ -551,7 +533,6 @@ body.atm-cyberpunk #bg-fx::before {
   transform: perspective(500px) rotateX(60deg) translateY(-100px) translateZ(-200px);
   transform-origin: top center;
   animation: grid-move 4s linear infinite;
-  box-shadow: inset 0 0 100px rgba(255, 0, 128, 0.2), inset 0 0 100px rgba(0, 255, 255, 0.2);
 }
 @keyframes grid-move {
   0% { transform: perspective(500px) rotateX(60deg) translateY(0) translateZ(-200px); }
@@ -577,7 +558,7 @@ body.atm-crt #bg-fx::after {
   inset: 0;
   background: rgba(18, 16, 16, 0.1);
   opacity: 0;
-  animation: crt-flicker 0.15s infinite;
+  animation: crt-flicker 0.4s infinite;
   pointer-events: none;
 }
 @keyframes crt-flicker {
