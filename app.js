@@ -1077,7 +1077,7 @@
   }
 
   function applyVinylCustomStyle(styleObj) {
-    var viewPlay = $('viewPlay');
+    var viewPlay = $('bg-base'); // 自訂背景畫在特效下方，避免蓋住 #bg-fx
     var labelEl = $('label');
     var vinylEl = document.querySelector('.vinyl');
     if (!viewPlay) return;
@@ -1108,7 +1108,7 @@
   }
 
   function resetVinylCustomStyle() {
-    var viewPlay = $('viewPlay');
+    var viewPlay = $('bg-base'); // 自訂背景畫在特效下方，避免蓋住 #bg-fx
     var vinylEl = document.querySelector('.vinyl');
     if (viewPlay) {
       viewPlay.style.backgroundImage = '';
@@ -1717,6 +1717,29 @@
     if (atm && atm !== 'default') {
       document.body.classList.add('atm-' + atm);
     }
+
+    var fx = $('bg-fx');
+    if (!fx) return;
+    fx.textContent = '';
+    var cfg = { sakura: ['petal', 14], rain: ['drop', 40] }[atm];
+    if (!cfg) return;
+    var frag = document.createDocumentFragment();
+    for (var i = 0; i < cfg[1]; i++) {
+      var el = document.createElement('span');
+      el.className = cfg[0];
+      if (atm === 'sakura') {
+        el.textContent = '\uD83C\uDF38';
+        el.style.setProperty('--s', (14 + Math.random() * 14) + 'px');
+        el.style.setProperty('--d', (7 + Math.random() * 7) + 's');
+      } else {
+        el.style.setProperty('--h', (40 + Math.random() * 40) + 'px');
+        el.style.setProperty('--d', (0.6 + Math.random() * 0.5) + 's');
+      }
+      el.style.setProperty('--x', (Math.random() * 100) + '%');
+      el.style.setProperty('--delay', (-Math.random() * 12) + 's'); // 負值：一開始就分散在畫面各處
+      frag.appendChild(el);
+    }
+    fx.appendChild(frag);
   }
 
   function bindExtras() {
