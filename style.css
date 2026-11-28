@@ -24,7 +24,7 @@ body {
   overflow-x: hidden;
   touch-action: pan-y;
 }
-main { width: 100%; display: flex; justify-content: center; }
+main { width: 100%; display: flex; justify-content: center; position: relative; z-index: 10; }
 
 /* ===== 播放視圖 ===== */
 #viewPlay { flex-direction: column; align-items: center; justify-content: flex-start; }
@@ -32,7 +32,7 @@ main { width: 100%; display: flex; justify-content: center; }
 .top-bar { width: 100%; display: flex; align-items: center; justify-content: space-between; position: relative; min-height: 40px; }
 .back-link { color: var(--text-muted); text-decoration: none; font-size: 14px; padding: 8px 12px 8px 0; border-radius: 8px; }
 .play-top-actions { display: flex; align-items: center; }
-.drawer-toggle { background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.1); color: var(--text-main); padding: 8px 16px; border-radius: 999px; font-size: 13px; cursor: pointer; backdrop-filter: blur(8px); }
+.drawer-toggle { background: rgba(18,20,26,.7); border: 1px solid rgba(255,255,255,.1); color: var(--text-main); padding: 8px 16px; border-radius: 999px; font-size: 13px; cursor: pointer; }
 
 .plinth-wrapper { position: relative; width: min(85vw, 340px); aspect-ratio: 1; display: flex; align-items: center; justify-content: center; margin-top: 10px; }
 .nav-arrow { position: absolute; top: 50%; transform: translateY(-50%); font-size: 24px; color: rgba(255, 255, 255, 0.2); cursor: pointer; padding: 15px; z-index: 10; transition: color 0.2s, opacity 0.2s; user-select: none; }
@@ -299,24 +299,18 @@ body.play-mode {
   inset: 0; 
   overflow: hidden; 
   overscroll-behavior: none; 
-  /* 移除 touch-action: none，改為只在非互動區域限制 */
 }
-
-/* 確保播放頁內的互動元素可以正常接收觸控 */
 body.play-mode .play-wrap,
 body.play-mode .btn,
 body.play-mode .nav-arrow,
 body.play-mode .seek,
 body.play-mode .drawer-toggle,
 body.play-mode .pill {
-  touch-action: manipulation; /* 允許點擊和簡單手勢，禁止縮放 */
+  touch-action: manipulation;
 }
-
-/* 背景或非互動區域才禁止觸控 */
 body.play-mode .plinth-wrapper {
-  touch-action: pan-x; /* 允許橫向滑動切歌 */
+  touch-action: pan-x;
 }
-
 body.play-mode .play-wrap { gap: clamp(8px, 2dvh, 20px); }
 body.play-mode .plinth-wrapper { width: min(85vw, 340px, 36dvh); margin-top: 0; }
 .drawer-list { touch-action: pan-y; }
@@ -340,11 +334,9 @@ body.playing .eq i { animation-play-state: running; }
 .btn.primary .ripple, .btn-block.primary .ripple, .btn-save .ripple { background: rgba(0,0,0,.22); }
 @keyframes ripple { to { transform: scale(1); opacity: 0; } }
 
-/* 播放中的主按鈕呼吸光暈 */
 body.playing .btn.primary { animation: glowpulse 1.8s ease-in-out infinite; }
 @keyframes glowpulse { 0%, 100% { box-shadow: 0 0 20px var(--accent-dim), inset 0 1px 2px rgba(255,255,255,.5); } 50% { box-shadow: 0 0 38px 8px rgba(var(--accent-rgb), .45), inset 0 1px 2px rgba(255,255,255,.5); } }
 
-/* 主要按鈕的流光 */
 .btn-block.primary::before, .btn-save::before { content: ""; position: absolute; top: 0; left: -60%; width: 40%; height: 100%; background: linear-gradient(105deg, transparent, rgba(255,255,255,.5), transparent); transform: skewX(-20deg); pointer-events: none; }
 .btn-block.primary:active::before, .btn-save:active::before { animation: sweep .6s ease-out; }
 @keyframes sweep { to { left: 130%; } }
@@ -400,7 +392,7 @@ body.play-mode .plinth-wrapper { width: min(85vw, 340px, 32dvh); }
 .seg button { flex: 1; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.1); color: var(--text-main); padding: 9px 0; border-radius: 10px; font-size: 13px; }
 .seg button.active { border-color: var(--accent); color: var(--accent); box-shadow: 0 0 10px var(--accent-dim); }
 
-/* ===== 唱片紋路(同心紋路 + 旋轉時可見的反光) ===== */
+/* ===== 唱片紋路 ===== */
 .vinyl, .vinyl-face {
   background:
     conic-gradient(from 25deg, transparent 0deg, rgba(255,255,255,.22) 26deg, transparent 60deg, transparent 180deg, rgba(255,255,255,.15) 206deg, transparent 240deg),
@@ -423,7 +415,6 @@ body[data-label="gradient"] .vinyl-label { background: conic-gradient(from 0deg,
 .picker-row input[type="range"] { flex: 1; accent-color: var(--accent); }
 
 .pill[hidden] { display: none; }
-/* 矮螢幕手機:縮小版面,避免下方被切掉 */
 @media (max-height: 740px) {
   body.play-mode .eq { display: none; }
   body.play-mode .plinth-wrapper { width: min(85vw, 340px, 30dvh); }
@@ -432,3 +423,184 @@ body[data-label="gradient"] .vinyl-label { background: conic-gradient(from 0deg,
   body.play-mode .extras .pill { padding: 5px 10px; font-size: 12px; }
   body.play-mode .btn.primary { width: 60px; height: 60px; }
 }
+
+/* ===== 探索廣場未登入遮罩牆 (修改為上透下實) ===== */
+.explore-guest-wrapper {
+  position: relative;
+  width: 100%;
+}
+
+.explore-guest-wrapper.blurred .playlist-grid {
+  max-height: 380px;
+  overflow: hidden;
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.25) 0%, rgba(0, 0, 0, 1) 85%);
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.25) 0%, rgba(0, 0, 0, 1) 85%);
+}
+
+.explore-login-overlay {
+  position: relative;
+  margin: -40px auto 20px auto;
+  max-width: 480px;
+  width: 90%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 20px;
+  background: rgba(18, 20, 26, 0.92);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid var(--accent-dim);
+  border-radius: 20px;
+  box-shadow: 0 12px 35px rgba(0, 0, 0, 0.85);
+  text-align: center;
+  z-index: 10;
+}
+
+.explore-login-overlay p {
+  font-size: 14px;
+  color: var(--text-main);
+  margin-bottom: 14px;
+  line-height: 1.5;
+}
+
+.explore-login-overlay .btn-block {
+  width: auto;
+  min-width: 200px;
+  padding: 12px 24px;
+  font-size: 15px;
+}
+
+/* =========================================
+   ===== 背景氛圍特效 (Atmosphere FX) =====
+   ========================================= */
+
+#bg-base { position: fixed; inset: 0; z-index: 0; pointer-events: none; display: none; }
+body.play-mode #bg-base { display: block; }
+
+#bg-fx {
+  position: fixed;
+  inset: 0;
+  z-index: 1; /* 在背景之上，內容之下 */
+  pointer-events: none;
+  overflow: hidden;
+}
+
+/* 1. 雨夜 (Rainy Night) —— 雨絲 .drop、水波 .splash、水珠 .bead 皆由 JS 產生 */
+body.atm-rain #bg-fx {
+  background: linear-gradient(to bottom, rgba(10, 15, 30, 0.4), rgba(5, 5, 10, 0.8));
+}
+.drop {
+  position: absolute; top: -10%; left: var(--x); width: 1px; height: var(--h);
+  background: linear-gradient(to bottom, rgba(255,255,255,0), rgba(190,210,255,.4));
+  animation: drop-fall var(--d) linear infinite; animation-delay: var(--delay);
+  will-change: transform;
+}
+@keyframes drop-fall { to { transform: translate3d(-20px, 115vh, 0); } }
+
+/* 雨打玻璃：水波向外擴散後淡出 */
+.splash {
+  position: absolute; left: var(--x); top: var(--y);
+  width: var(--z); height: var(--z);
+  margin: calc(var(--z) / -2) 0 0 calc(var(--z) / -2);
+  border-radius: 50%;
+  border: 1px solid rgba(200, 220, 255, .5);
+  background: radial-gradient(circle, rgba(255,255,255,.22) 0%, rgba(255,255,255,0) 65%);
+  opacity: 0;
+  animation: splash 1.1s ease-out forwards;
+}
+@keyframes splash {
+  0%   { transform: scale(.1); opacity: .9; }
+  100% { transform: scale(1);  opacity: 0; }
+}
+/* 殘留在玻璃上的水珠：緩緩滑落後消失 */
+.bead {
+  position: absolute; left: var(--x); top: var(--y);
+  width: 6px; height: 8px; margin: -4px 0 0 -3px;
+  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+  background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.85), rgba(180,205,255,.25) 60%, rgba(180,205,255,.1));
+  box-shadow: 0 1px 2px rgba(0,0,0,.35);
+  opacity: 0;
+  animation: bead-slide var(--d) ease-in forwards;
+}
+@keyframes bead-slide {
+  0%   { transform: translateY(0);           opacity: 0; }
+  10%  { opacity: .9; }
+  70%  { opacity: .7; }
+  100% { transform: translateY(var(--slide)); opacity: 0; }
+}
+
+/* 2. 櫻花 (Sakura) —— 單片花瓣由 JS 產生 .petal，純 CSS 繪製 */
+body.atm-sakura #bg-fx {
+  background: linear-gradient(to bottom, rgba(40, 10, 20, 0.3), rgba(10, 5, 10, 0.8));
+}
+.petal {
+  position: absolute; top: -8%; left: var(--x);
+  width: var(--s); height: calc(var(--s) * 1.4);
+  border-radius: 100% 0 100% 0;
+  background: linear-gradient(135deg, #ffe3ec 0%, #ffb3cc 60%, #ff8fb3 100%);
+  opacity: .85;
+  animation: petal-fall var(--d) linear infinite; animation-delay: var(--delay);
+  will-change: transform;
+}
+@keyframes petal-fall {
+  0%   { transform: translate3d(0, 0, 0) rotate(0deg) rotateY(0deg); }
+  25%  { transform: translate3d(18px, 28vh, 0) rotate(90deg) rotateY(90deg); }
+  50%  { transform: translate3d(30px, 55vh, 0) rotate(180deg) rotateY(180deg); }
+  75%  { transform: translate3d(5px, 85vh, 0) rotate(270deg) rotateY(270deg); }
+  100% { transform: translate3d(-20px, 115vh, 0) rotate(360deg) rotateY(360deg); }
+}
+
+/* 3. 賽博龐克 (Cyberpunk) */
+body.atm-cyberpunk {
+  background: #020005;
+}
+body.atm-cyberpunk #bg-fx {
+  background: 
+    linear-gradient(transparent 0%, rgba(255, 0, 128, 0.05) 50%, transparent 100%),
+    linear-gradient(90deg, transparent 0%, rgba(0, 255, 255, 0.05) 50%, transparent 100%);
+}
+body.atm-cyberpunk #bg-fx::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: 
+    linear-gradient(rgba(0, 255, 255, 0.15) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 0, 128, 0.15) 1px, transparent 1px);
+  background-size: 30px 30px;
+  transform: perspective(500px) rotateX(60deg) translateY(-100px) translateZ(-200px);
+  transform-origin: top center;
+  animation: grid-move 4s linear infinite;
+}
+@keyframes grid-move {
+  0% { transform: perspective(500px) rotateX(60deg) translateY(0) translateZ(-200px); }
+  100% { transform: perspective(500px) rotateX(60deg) translateY(30px) translateZ(-200px); }
+}
+
+/* 4. 復古 CRT */
+body.atm-crt #bg-fx {
+  background: radial-gradient(circle at center, transparent 50%, rgba(0,0,0,0.8) 100%);
+}
+body.atm-crt #bg-fx::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+  background-size: 100% 3px, 6px 100%;
+  z-index: 10;
+  pointer-events: none;
+}
+body.atm-crt #bg-fx::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(18, 16, 16, 0.1);
+  opacity: 0;
+  animation: crt-flicker 0.4s infinite;
+  pointer-events: none;
+}
+@keyframes crt-flicker {
+  0% { opacity: 0.02; }
+  50% { opacity: 0.05; }
+  100% { opacity: 0.02; }
+  }
