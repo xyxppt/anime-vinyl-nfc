@@ -40,6 +40,8 @@
 
   function isAdmin() { return !!currentUser && ADMIN_UIDS.indexOf(currentUser.uid) !== -1; }
   function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]); }); }
+  // 只允許 http(s) 圖片網址，擋掉 javascript:、data: 等非預期協定
+  function safeUrl(u) { u = String(u == null ? '' : u).trim(); return /^https?:\/\//i.test(u) ? u : ''; }
   function uid() { return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
   function stamp() { return new Date().toISOString(); }
   function dateText(v) { if (!v) return '未提供'; var d = new Date(v); return isNaN(d) ? '未提供' : d.toLocaleDateString('zh-TW'); }
@@ -53,6 +55,15 @@
   function doc(name, key) { return dbAPI.doc(db(), name, key); }
   function set(name, key, data, mergeOpt) { return dbAPI.setDoc(doc(name, key), data, mergeOpt); }
   function rows(snap) { var out = []; snap.forEach(function (d) { out.push(Object.assign({ id: d.id }, d.data())); }); return out; }
+
+  // 管理員功能開關（由 app.js 提供）。回傳 true 代表可以繼續；停用或使用者取消時會自動跳出彈窗。
+  // app.js 沒載入時不擋（真正的限制在 Firestore 規則）。
+  function gatePoster() {
+    if (window.AVFeatures && typeof window.AVFeatures.gate === 'function') {
+      return window.AVFeatures.gate('poster').then(function (r) { return r === 'ok'; });
+    }
+    return Promise.resolve(true);
+  }
 
   function canDelete(item, ownerField) {
     if (!currentUser || !item) return false;
@@ -167,10 +178,11 @@
     var statusTag = '';
     if (m.status === 'pending') statusTag = '<span class="poster-status unknown" style="position:absolute;top:8px;left:8px">待審核</span>';
     if (m.status === 'rejected') statusTag = '<span class="poster-status soldout" style="position:absolute;top:8px;left:8px">已拒絕</span>';
+    var pu = safeUrl(m.posterUrl);
 
     return '<div class="poster-card-wrap" style="position:relative">' + statusTag +
       '<button class="poster-card" data-action="movie" data-id="' + esc(m.id) + '">' +
-        (m.posterUrl ? '<img src="' + esc(m.posterUrl) + '" alt="" loading="lazy" onerror="this.style.display=\'none\'">' : '<span class="poster-placeholder">🎞️</span>') +
+        (pu ? '<img src="' + esc(pu) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display=\'none\'">' : '<span class="poster-placeholder">🎞️</span>') +
         '<span class="poster-card-copy"><strong>' + esc(m.title) + '</strong><small>' + esc(m.releaseDate ? dateText(m.releaseDate) + ' 上映' : '上映日期未提供') + '</small><small>' + count + ' 項特典情報</small></span>' +
       '</button>' +
       (delBtn ? '<div style="position:absolute;top:8px;right:8px;z-index:2">' + delBtn + '</div>' : '') +
@@ -188,8 +200,9 @@
   function bonusCard(b) {
     var m = movies.find(function (x) { return x.id === b.movieId; });
     var delBtn = canDelete(b, 'createdBy') ? '<button type="button" class="poster-btn danger" data-del="bonuses" data-id="' + esc(b.id) + '" title="刪除特典">🗑</button>' : '';
+    var iu = safeUrl(b.imageUrl);
     return '<article class="poster-bonus" style="position:relative">' + (delBtn ? '<div style="position:absolute;top:10px;right:10px;z-index:2">' + delBtn + '</div>' : '') +
-      '<div class="poster-bonus-top">' + (b.imageUrl ? '<img src="' + esc(b.imageUrl) + '" alt="" loading="lazy" onerror="this.style.display=\'none\'">' : '<span class="poster-placeholder small">🎁</span>') +
+      '<div class="poster-bonus-top">' + (iu ? '<img src="' + esc(iu) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display=\'none\'">' : '<span class="poster-placeholder small">🎁</span>') +
         '<div><strong>' + esc(b.title) + '</strong><small>' + esc(m ? m.title : '電影資料') + ' · ' + esc(b.type || '其他特典') + '</small><small>' + esc(dateText(b.startDate)) + ' ～ ' + esc(dateText(b.endDate)) + '</small></div></div>' +
       '<p>' + esc(b.conditions || '兌換條件未提供') + '</p>' +
       '<div class="poster-bonus-foot"><span>' + branches.length + ' 間分店</span><button class="poster-btn" data-action="report" data-id="' + esc(b.id) + '">回報庫存</button></div>' +
@@ -302,7 +315,7 @@
     var pendingMovies = movies.filter(function(m){ return m.status === 'pending'; });
     var pendingHtml = pendingMovies.map(function(m) {
       return '<article style="display:flex;align-items:center;gap:10px; padding:12px; border:1px solid rgba(255,255,255,.1); border-radius:10px; margin-bottom:8px; background:rgba(255,255,255,.02)">' +
-        '<div style="flex:1"><strong>' + esc(m.title) + '</strong><small style="color:var(--text-muted);display:block;margin-top:4px">由 ' + esc(m.createdBy.slice(0,6)) + '... 建立</small></div>' +
+        '<div style="flex:1"><strong>' + esc(m.title) + '</strong><small style="color:var(--text-muted);display:block;margin-top:4px">由 ' + esc(String(m.createdBy || '未知').slice(0,6)) + '... 建立</small></div>' +
         '<button class="poster-btn primary" data-review="approve" data-col="movies" data-id="' + esc(m.id) + '">通過</button>' +
         '<button class="poster-btn danger" data-review="reject" data-col="movies" data-id="' + esc(m.id) + '">拒絕</button>' +
       '</article>';
@@ -351,7 +364,7 @@
       });
     });
 
-    // 🌟 關鍵修復：使用 setDoc + merge 取代 updateDoc
+    // 使用 setDoc + merge 取代 updateDoc
     app.querySelectorAll('[data-review]').forEach(function (b) {
       b.addEventListener('click', async function() {
         var status = b.dataset.review === 'approve' ? 'published' : 'rejected';
@@ -385,14 +398,19 @@
       }
       var count = 0;
       for (var cityName in DEFAULT_CINEMAS) {
-        var cid = cinemaMap[cityName];
+        var cid2 = cinemaMap[cityName];
         for (var i = 0; i < DEFAULT_CINEMAS[cityName].length; i++) {
-          await set('branches', uid(), { cinemaId: cid, name: DEFAULT_CINEMAS[cityName][i], city: cityName, address: '', status: 'published', createdAt: stamp(), createdBy: currentUser.uid });
+          await set('branches', uid(), { cinemaId: cid2, name: DEFAULT_CINEMAS[cityName][i], city: cityName, address: '', status: 'published', createdAt: stamp(), createdBy: currentUser.uid });
           count++;
         }
       }
       notify('🎉 成功匯入 ' + count + ' 間分店！', 6000); await refreshData(true); activeTab = 'cinemas'; render();
     } catch (e) { notify('匯入失敗：' + (e.code || e.message), 6000); if (btn) { btn.disabled = false; btn.textContent = '一鍵匯入全台影城'; } }
+  }
+
+  // 連帶刪除時，別人建立的資料（非管理員無權限刪除）會被略過，不讓整個流程中斷
+  async function deleteQuiet(name, id) {
+    try { await dbAPI.deleteDoc(doc(name, id)); return true; } catch (e) { return false; }
   }
 
   async function askDelete(collection, id) {
@@ -402,19 +420,22 @@
     if (collection === 'bonuses') warning = '⚠️ 刪除特典將會「一併刪除」該特典的所有回報紀錄！確定要刪除嗎？';
     if (!confirm(warning)) return;
     try {
+      var skipped = 0;
       if (collection === 'movies') {
         var bSnap = await dbAPI.getDocs(dbAPI.query(col('bonuses'), dbAPI.where('movieId', '==', id)));
         for (var bDoc of bSnap.docs) {
           var rSnap = await dbAPI.getDocs(dbAPI.query(col('stock_reports'), dbAPI.where('bonusId', '==', bDoc.id)));
-          for (var rDoc of rSnap.docs) await dbAPI.deleteDoc(doc('stock_reports', rDoc.id));
-          await dbAPI.deleteDoc(doc('bonuses', bDoc.id));
+          for (var rDoc of rSnap.docs) { if (!(await deleteQuiet('stock_reports', rDoc.id))) skipped++; }
+          if (!(await deleteQuiet('bonuses', bDoc.id))) skipped++;
         }
       }
       if (collection === 'bonuses') {
         var rSnap2 = await dbAPI.getDocs(dbAPI.query(col('stock_reports'), dbAPI.where('bonusId', '==', id)));
-        for (var rDoc2 of rSnap2.docs) await dbAPI.deleteDoc(doc('stock_reports', rDoc2.id));
+        for (var rDoc2 of rSnap2.docs) { if (!(await deleteQuiet('stock_reports', rDoc2.id))) skipped++; }
       }
-      await dbAPI.deleteDoc(doc(collection, id)); notify('✅ 已刪除相關資料'); refreshData(true);
+      await dbAPI.deleteDoc(doc(collection, id));
+      notify(skipped ? '✅ 已刪除；另有 ' + skipped + ' 筆他人建立的資料無權限刪除，已保留' : '✅ 已刪除相關資料', skipped ? 6000 : 3500);
+      refreshData(true);
     } catch (e) { notify('刪除失敗：' + (e.code || e.message), 6000); }
   }
 
@@ -428,25 +449,33 @@
     return el;
   }
 
+  // 對外入口：先確認登入，再過管理員功能開關（停用時跳出彈窗、有提示時先讓使用者確認）
   function showMovieForm() {
     if (!currentUser) { notify('請先登入'); return; }
+    gatePoster().then(function (ok) { if (ok) openMovieForm(); });
+  }
+
+  function openMovieForm() {
     var isAdm = isAdmin();
     var desc = isAdm ? '您是新管理員，新增的電影將直接公開。' : '為了防止垃圾廣告，新電影會先進入「待審核」狀態，審核通過後才會公開。';
     
     var el = modal('<h3>提交電影與特典資料</h3><p class="poster-muted" style="color:#ffb020">🛡️ ' + desc + '</p>' +
       '<form id="newMovieForm" class="poster-form">' +
-        '<h4>電影資料</h4><label>電影名稱<input name="title" required maxlength="100"></label><label>海報圖片網址<input name="posterUrl" type="url"></label>' +
+        '<h4>電影資料</h4><label>電影名稱<input name="title" required maxlength="100"></label><label>海報圖片網址（需為 https:// 開頭）<input name="posterUrl" type="url"></label>' +
         '<h4>第一項特典 (選填)</h4><label>特典名稱<input name="bonusTitle" maxlength="50"></label><label>類型<select name="type"><option>入場特典</option><option>海報</option><option>其他</option></select></label>' +
         '<button class="poster-btn primary" type="submit">送出</button></form>');
         
     el.querySelector('form').addEventListener('submit', async function (e) {
-      e.preventDefault(); if (busy) return; busy = true;
+      e.preventDefault(); if (busy) return;
       var f = new FormData(e.target), movieId = uid(), bonusTitle = String(f.get('bonusTitle') || '').trim();
+      var rawPoster = String(f.get('posterUrl') || '').trim();
+      if (rawPoster && !safeUrl(rawPoster)) { notify('海報網址必須是 http:// 或 https:// 開頭'); return; }
+      busy = true;
       var initialStatus = isAdm ? 'published' : 'pending';
 
       try {
         await set('movies', movieId, {
-          title: String(f.get('title')).trim(), posterUrl: String(f.get('posterUrl') || '').trim(),
+          title: String(f.get('title')).trim(), posterUrl: rawPoster,
           status: initialStatus, createdBy: currentUser.uid, createdAt: stamp() 
         });
         if (bonusTitle) {
@@ -461,7 +490,8 @@
   function showMovieDetail(movieId) {
     var m = movies.find(function (x) { return x.id === movieId; }); if (!m) return;
     var bs = bonuses.filter(function (b) { return b.movieId === movieId; });
-    var html = '<div class="poster-detail">' + (m.posterUrl ? '<img src="' + esc(m.posterUrl) + '" alt="">' : '') + '<div><h3>' + esc(m.title) + '</h3><p>' + esc(m.description || '暫無介紹') + '</p></div></div>' +
+    var pu = safeUrl(m.posterUrl);
+    var html = '<div class="poster-detail">' + (pu ? '<img src="' + esc(pu) + '" alt="" referrerpolicy="no-referrer">' : '') + '<div><h3>' + esc(m.title) + '</h3><p>' + esc(m.description || '暫無介紹') + '</p></div></div>' +
       '<h4>相關特典</h4><div class="poster-bonus-grid">' + (bs.length ? bs.map(bonusCard).join('') : '<p class="poster-empty">無特典。</p>') + '</div>';
     var el = modal(html);
     el.querySelectorAll('[data-action="report"]').forEach(function (b) { b.addEventListener('click', function () { el.remove(); showReportForm(b.dataset.id); }); });
@@ -472,7 +502,10 @@
     if (!checkCooldown()) return;
     if (!movies.length) { notify('目前沒有電影資料可供回報'); return; }
     if (!branches.length) { notify('目前沒有影城分店'); return; }
+    gatePoster().then(function (ok) { if (ok) openReportForm(bonusId, presetBranchId); });
+  }
 
+  function openReportForm(bonusId, presetBranchId) {
     var movieOpts = movies.map(function (m) { return '<option value="' + esc(m.id) + '">' + esc(m.title) + '</option>'; }).join('');
     var branchOpts = branches.map(function (br) { 
       var c = cinemas.find(function(x){return x.id===br.cinemaId;});
