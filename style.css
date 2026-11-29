@@ -604,3 +604,21 @@ body.atm-crt #bg-fx::after {
   50% { opacity: 0.05; }
   100% { opacity: 0.02; }
 }
+
+/* ===== 功能開關彈窗／管理員面板 ===== */
+.fm-overlay { position: fixed; inset: 0; z-index: 9999; background: rgba(0,0,0,.7); display: grid; place-items: center; padding: 16px; }
+.fm-box { width: 100%; max-width: 360px; max-height: 88vh; overflow-y: auto; background: #14161c; color: #eee; border: 1px solid var(--accent); border-radius: 16px; padding: 20px; box-shadow: 0 10px 40px rgba(0,0,0,.6); }
+.fm-box.fm-wide { max-width: 460px; }
+.fm-box h3 { margin: 0 0 10px; font-size: 18px; }
+.fm-msg { margin: 0 0 16px; line-height: 1.6; font-size: 15px; white-space: pre-wrap; word-break: break-word; }
+.fm-hint { margin: 0 0 12px; font-size: 13px; line-height: 1.5; opacity: .75; }
+.fm-actions { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
+.fm-actions.left { justify-content: flex-start; margin-top: 8px; }
+.fm-btn { border: none; border-radius: 999px; padding: 9px 18px; font-size: 14px; font-weight: 700; cursor: pointer; background: var(--accent); color: #111; }
+.fm-btn.ghost { background: rgba(255,255,255,.08); color: #eee; font-weight: 500; }
+.fm-btn:disabled { opacity: .5; }
+.fm-sec { border-top: 1px solid rgba(255,255,255,.1); padding: 12px 0; }
+.fm-head { display: flex; align-items: center; gap: 4px; font-weight: 700; font-size: 15px; margin-bottom: 6px; }
+.fm-lab { font-size: 12px; opacity: .7; margin: 8px 0 4px; }
+.fm-sec textarea { width: 100%; box-sizing: border-box; background: rgba(255,255,255,.06); color: #eee; border: 1px solid rgba(255,255,255,.12); border-radius: 8px; padding: 8px; font: inherit; font-size: 14px; resize: vertical; }
+.admin-entry { display: inline-block; margin: 8px 0 0; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--accent); background: transparent; color: var(--accent); font-size: 13px; cursor: pointer; }
