@@ -387,15 +387,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, deleteUser, signInWithRedirect, reauthenticateWithPopup } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { initializeFirestore, doc, setDoc, getDoc, deleteDoc, onSnapshot, collection, query, where, getDocs, limit, orderBy } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-
-/* ── App Check（建議啟用，可防止別人拿你公開的設定直接灌你的資料庫）──
-   1. 到 Firebase 控制台 → App Check，用 reCAPTCHA v3 註冊這個網站，取得網站金鑰
-   2. 把下面這行 import 的註解拿掉，放到最上面那幾行 import 旁邊：
-        import { initializeAppCheck, ReCaptchaV3Provider } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check.js";
-   3. 把下面「initializeApp 之後」那行 initializeAppCheck(...) 的註解拿掉，填入金鑰
-   4. 先觀察一陣子數據正常，再到控制台對 Firestore 按「強制執行」
-   ───────────────────────────────────────────────────────────── */
-
 const firebaseConfig = {
   apiKey: "AIzaSyB1r6uz7hRPjZz3Ha5YJVRG28vt0B31MVo",
   authDomain: "musicddjason.firebaseapp.com",
@@ -408,7 +399,6 @@ const firebaseConfig = {
 
 try {
   const app = initializeApp(firebaseConfig);
-  // initializeAppCheck(app, { provider: new ReCaptchaV3Provider('你的 reCAPTCHA v3 網站金鑰'), isTokenAutoRefreshEnabled: true });
   const auth = getAuth(app);
   const db = initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
   const provider = new GoogleAuthProvider();
