@@ -1,5 +1,6 @@
 mod auth;
 mod firestore;
+mod policy;
 
 use auth::{FirebaseClaims, FirebaseTokenVerifier, bearer_token, is_admin};
 use axum::{Json, Router, extract::State, http::HeaderValue, routing::get};
