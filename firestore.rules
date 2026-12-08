@@ -1,3 +1,6 @@
+// Emulator test fixture reconstructed from the Firestore Security Rules
+// previously supplied for this project. It is NOT a deployment instruction.
+// Verify parity against the Firebase Console rules before any production change.
 rules_version = '2';
 
 service cloud.firestore {
