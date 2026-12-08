@@ -94,7 +94,10 @@ impl FirestoreRestClient {
             return Err(FirestoreError::Http { status, body });
         }
 
-        response.json::<Value>().await.map_err(FirestoreError::Request)
+        response
+            .json::<Value>()
+            .await
+            .map_err(FirestoreError::Request)
     }
 }
 
@@ -139,8 +142,8 @@ mod tests {
 
     #[test]
     fn builds_firestore_document_url() {
-        let client = FirestoreRestClient::new("musicddjason".to_string())
-            .expect("valid project id");
+        let client =
+            FirestoreRestClient::new("musicddjason".to_string()).expect("valid project id");
         let url = client
             .document_url("playlists", "user123")
             .expect("valid document path");
