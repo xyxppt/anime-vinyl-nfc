@@ -165,12 +165,20 @@ pub fn bearer_token(headers: &HeaderMap) -> Result<&str, AuthError> {
     Ok(token.trim())
 }
 
-pub fn is_admin(uid: &str) -> bool {
+/// Read the administrator allowlist from server-side configuration.
+pub fn configured_admin_uids() -> Vec<String> {
     env::var("ADMIN_UIDS")
         .unwrap_or_default()
         .split(',')
         .map(str::trim)
-        .any(|configured| !configured.is_empty() && configured == uid)
+        .filter(|uid| !uid.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
+/// Check an identity against the server-side administrator allowlist.
+pub fn is_admin(uid: &str) -> bool {
+    configured_admin_uids().iter().any(|configured| configured == uid)
 }
 
 #[cfg(test)]
