@@ -209,7 +209,13 @@ pub fn authorize(
 }
 
 fn same_field(existing: Option<&Value>, incoming: Option<&Value>, field: &str) -> bool {
-    existing.and_then(|doc| doc.get(field)) == incoming.and_then(|doc| doc.get(field))
+    match (
+        existing.and_then(|doc| doc.get(field)),
+        incoming.and_then(|doc| doc.get(field)),
+    ) {
+        (Some(old), Some(new)) => old == new,
+        _ => false,
+    }
 }
 
 fn map_string_len_at_most(document: &Map<String, Value>, field: &str, max: usize) -> bool {
