@@ -2,10 +2,18 @@ mod auth;
 mod firestore;
 mod policy;
 
-use auth::{FirebaseClaims, FirebaseTokenVerifier, bearer_token, is_admin};
-use axum::{Json, Router, extract::State, http::HeaderValue, routing::get};
+use auth::{FirebaseClaims, FirebaseTokenVerifier, bearer_token, configured_admin_uids};
+use axum::{
+    Json, Router,
+    extract::State,
+    http::{HeaderValue, StatusCode},
+    response::{IntoResponse, Response},
+    routing::get,
+};
+use firestore::{FirestoreRestClient, parse_feature_flags, user_is_banned};
+use policy::PolicyContext;
 use serde::Serialize;
-use std::{env, net::SocketAddr, sync::Arc};
+use std::{collections::HashMap, env, net::SocketAddr, sync::Arc};
 use tokio::net::TcpListener;
 use tower_http::{
     cors::{AllowOrigin, Any, CorsLayer},
@@ -17,6 +25,7 @@ use tracing_subscriber::EnvFilter;
 struct AppState {
     service_name: Arc<str>,
     token_verifier: Arc<FirebaseTokenVerifier>,
+    firestore: Option<Arc<FirestoreRestClient>>,
 }
 
 #[derive(Serialize)]
@@ -25,6 +34,7 @@ struct HealthResponse {
     service: String,
     version: &'static str,
     firebase_auth_configured: bool,
+    firestore_configured: bool,
 }
 
 #[derive(Serialize)]
@@ -33,6 +43,8 @@ struct MeResponse {
     email: Option<String>,
     email_verified: bool,
     admin: bool,
+    banned: bool,
+    features: HashMap<String, bool>,
 }
 
 async fn health(State(state): State<AppState>) -> Json<HealthResponse> {
@@ -41,20 +53,73 @@ async fn health(State(state): State<AppState>) -> Json<HealthResponse> {
         service: state.service_name.to_string(),
         version: env!("CARGO_PKG_VERSION"),
         firebase_auth_configured: env::var("FIREBASE_PROJECT_ID").is_ok(),
+        firestore_configured: state.firestore.is_some(),
     })
 }
 
 async fn me(
     State(state): State<AppState>,
     headers: axum::http::HeaderMap,
-) -> Result<Json<MeResponse>, auth::AuthError> {
-    let token = bearer_token(&headers)?;
-    let claims: FirebaseClaims = state.token_verifier.verify(token).await?;
+) -> Result<Json<MeResponse>, Response> {
+    let token = bearer_token(&headers).map_err(IntoResponse::into_response)?;
+    let claims: FirebaseClaims = state
+        .token_verifier
+        .verify(token)
+        .await
+        .map_err(IntoResponse::into_response)?;
+
+    let firestore = state.firestore.as_ref().ok_or_else(|| {
+        (
+            StatusCode::SERVICE_UNAVAILABLE,
+            "Firestore is not configured",
+        )
+            .into_response()
+    })?;
+
+    // Read the signed-in user's own profile. A missing profile is not banned;
+    // any other Firestore error fails closed rather than assuming safe status.
+    let user_document = firestore
+        .get_document_optional(token, "users", &claims.sub)
+        .await
+        .map_err(|_| {
+            (
+                StatusCode::SERVICE_UNAVAILABLE,
+                "Unable to load account policy",
+            )
+                .into_response()
+        })?;
+
+    // config/features is publicly readable under the existing Firestore rules.
+    // A missing document or missing feature key defaults to enabled, exactly
+    // as featureOn() does in the supplied rules.
+    let feature_document = firestore
+        .get_document_optional(token, "config", "features")
+        .await
+        .map_err(|_| {
+            (
+                StatusCode::SERVICE_UNAVAILABLE,
+                "Unable to load feature configuration",
+            )
+                .into_response()
+        })?;
+
+    let banned = user_is_banned(user_document.as_ref());
+    let features = parse_feature_flags(feature_document.as_ref());
+    let admin_uids = configured_admin_uids();
+    let policy = PolicyContext::from_verified_claims(
+        Some(&claims),
+        &admin_uids,
+        banned,
+        &features,
+    );
+
     Ok(Json(MeResponse {
-        uid: claims.sub.clone(),
+        uid: claims.sub,
         email: claims.email,
         email_verified: claims.email_verified.unwrap_or(false),
-        admin: is_admin(&claims.sub),
+        admin: policy.is_admin(),
+        banned: policy.is_banned(),
+        features,
     }))
 }
 
@@ -70,6 +135,7 @@ async fn main() -> anyhow::Result<()> {
     let state = AppState {
         service_name: Arc::from("anime-vinyl-api"),
         token_verifier: Arc::new(FirebaseTokenVerifier::new()),
+        firestore: FirestoreRestClient::from_env().ok().map(Arc::new),
     };
 
     let allowed_origin = HeaderValue::from_static("https://xyxppt.github.io");
