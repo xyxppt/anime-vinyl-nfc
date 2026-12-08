@@ -172,3 +172,72 @@ pub fn is_admin(uid: &str) -> bool {
         .map(str::trim)
         .any(|configured| !configured.is_empty() && configured == uid)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{AuthError, bearer_token};
+    use axum::http::{HeaderMap, HeaderValue, header::AUTHORIZATION};
+
+    #[test]
+    fn rejects_missing_authorization_header() {
+        let headers = HeaderMap::new();
+
+        assert!(matches!(
+            bearer_token(&headers),
+            Err(AuthError::MissingToken)
+        ));
+    }
+
+    #[test]
+    fn rejects_non_bearer_authorization_scheme() {
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            AUTHORIZATION,
+            HeaderValue::from_static("Basic abc123"),
+        );
+
+        assert!(matches!(
+            bearer_token(&headers),
+            Err(AuthError::MissingToken)
+        ));
+    }
+
+    #[test]
+    fn rejects_empty_bearer_token() {
+        let mut headers = HeaderMap::new();
+        headers.insert(AUTHORIZATION, HeaderValue::from_static("Bearer   "));
+
+        assert!(matches!(
+            bearer_token(&headers),
+            Err(AuthError::MissingToken)
+        ));
+    }
+
+    #[test]
+    fn accepts_bearer_scheme_case_insensitively() {
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            AUTHORIZATION,
+            HeaderValue::from_static("bEaReR test-firebase-token"),
+        );
+
+        assert_eq!(
+            bearer_token(&headers).expect("valid bearer token should be parsed"),
+            "test-firebase-token"
+        );
+    }
+
+    #[test]
+    fn trims_whitespace_around_bearer_token() {
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            AUTHORIZATION,
+            HeaderValue::from_static("Bearer   test-firebase-token   "),
+        );
+
+        assert_eq!(
+            bearer_token(&headers).expect("valid bearer token should be parsed"),
+            "test-firebase-token"
+        );
+    }
+}
