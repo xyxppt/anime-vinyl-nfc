@@ -1,0 +1,49 @@
+name: Firestore Rules Emulator Tests
+
+on:
+  push:
+    branches:
+      - develop/rust-backend-v2
+    paths:
+      - "firestore.rules"
+      - "firebase.json"
+      - "firestore.indexes.json"
+      - "package.json"
+      - "tests/**"
+      - ".github/workflows/firestore-rules.yml"
+  pull_request:
+    paths:
+      - "firestore.rules"
+      - "firebase.json"
+      - "firestore.indexes.json"
+      - "package.json"
+      - "tests/**"
+      - ".github/workflows/firestore-rules.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: firestore-rules-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  emulator-tests:
+    name: Firestore Security Rules
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Run Firestore Rules Emulator tests
+        run: npx firebase emulators:exec --project demo-anime-vinyl-rules --only firestore "npm test"
