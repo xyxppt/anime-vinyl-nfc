@@ -1,0 +1,151 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+    function isAdmin() {
+      return signedIn() && request.auth.uid == 'CHcuRjAB6eWdmIiV9QGH209mSa93';
+    }
+    function isBanned() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'banned';
+    }
+    function featureOn(key) {
+      return !exists(/databases/$(database)/documents/config/features)
+        || !('enabled' in get(/databases/$(database)/documents/config/features).data.get(key, {}))
+        || get(/databases/$(database)/documents/config/features).data.get(key, {}).enabled != false;
+    }
+    function validExplore(d) {
+      return (!('name' in d) || (d.name is string && d.name.size() <= 200))
+        && (!('ownerName' in d) || (d.ownerName is string && d.ownerName.size() <= 20))
+        && (!('songs' in d) || (d.songs is list && d.songs.size() <= 500));
+    }
+    function validReport(d) {
+      return d.keys().hasOnly(['target', 'name', 'reason', 'reporter', 'at'])
+        && d.reporter == request.auth.uid
+        && d.reason is string && d.reason.size() <= 200
+        && d.name is string && d.name.size() <= 80;
+    }
+    function validMovieCreate(d) {
+      return d.title is string && d.title.size() >= 1 && d.title.size() <= 100
+        && d.createdBy == request.auth.uid
+        && (d.status == 'pending' || (isAdmin() && d.status == 'published'));
+    }
+    function validBonusCreate(d) {
+      return d.title is string && d.title.size() >= 1 && d.title.size() <= 60
+        && d.status == 'published' && d.createdBy == request.auth.uid;
+    }
+    function validStockReportCreate(d) {
+      return d.status == 'approved'
+        && (!('note' in d) || (d.note is string && d.note.size() <= 200))
+        && d.reporterUid == request.auth.uid;
+    }
+    function viewsIncrementedByOne() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['views'])
+        && request.resource.data.views is int
+        && resource.data.get('views', 0) is int
+        && request.resource.data.views == resource.data.get('views', 0) + 1;
+    }
+
+    match /config/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /playlists/{userId} {
+      allow read: if signedIn() && request.auth.uid == userId;
+      allow create, update: if signedIn() && request.auth.uid == userId
+        && !isBanned() && (isAdmin() || featureOn('sync'));
+      allow delete: if signedIn() && request.auth.uid == userId;
+    }
+    match /shared/{shareId} {
+      allow get: if true;
+      allow list: if isAdmin();
+      allow create: if signedIn() && !isBanned()
+        && request.resource.data.owner == request.auth.uid
+        && (isAdmin() || featureOn('share'));
+      allow update: if isAdmin()
+        || (signedIn() && !isBanned()
+          && resource.data.owner == request.auth.uid
+          && request.resource.data.owner == resource.data.owner
+          && featureOn('share'));
+      allow delete: if isAdmin()
+        || (signedIn() && !isBanned() && resource.data.owner == request.auth.uid);
+    }
+    match /explore_playlists/{exploreId} {
+      allow read: if true;
+      allow create: if signedIn() && !isBanned()
+        && request.resource.data.ownerUid == request.auth.uid
+        && validExplore(request.resource.data)
+        && (isAdmin() || featureOn('explore'));
+      allow update: if isAdmin()
+        || (signedIn() && !isBanned()
+          && resource.data.ownerUid == request.auth.uid
+          && request.resource.data.ownerUid == resource.data.ownerUid
+          && validExplore(request.resource.data)
+          && featureOn('explore'))
+        || viewsIncrementedByOne();
+      allow delete: if isAdmin()
+        || (signedIn() && !isBanned() && resource.data.ownerUid == request.auth.uid);
+    }
+    match /reports/{reportId} {
+      allow read: if isAdmin();
+      allow create: if signedIn() && !isBanned() && validReport(request.resource.data);
+      allow update, delete: if isAdmin();
+    }
+    match /movies/{movieId} {
+      allow read: if true;
+      allow create: if signedIn() && !isBanned()
+        && validMovieCreate(request.resource.data)
+        && (isAdmin() || featureOn('poster'));
+      allow update: if isAdmin()
+        || (signedIn() && !isBanned()
+          && resource.data.createdBy == request.auth.uid
+          && request.resource.data.createdBy == resource.data.createdBy
+          && request.resource.data.status == resource.data.status);
+      allow delete: if isAdmin()
+        || (signedIn() && resource.data.createdBy == request.auth.uid);
+    }
+    match /bonuses/{bonusId} {
+      allow read: if true;
+      allow create: if signedIn() && !isBanned()
+        && validBonusCreate(request.resource.data)
+        && (isAdmin() || featureOn('poster'));
+      allow update: if isAdmin()
+        || (signedIn() && !isBanned()
+          && resource.data.createdBy == request.auth.uid
+          && request.resource.data.createdBy == resource.data.createdBy
+          && request.resource.data.status == resource.data.status);
+      allow delete: if isAdmin()
+        || (signedIn() && resource.data.createdBy == request.auth.uid);
+    }
+    match /cinemas/{cinemaId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /branches/{branchId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /stock_reports/{reportId} {
+      allow read: if true;
+      allow create: if signedIn() && !isBanned()
+        && validStockReportCreate(request.resource.data)
+        && (isAdmin() || featureOn('poster'));
+      allow update: if isAdmin();
+      allow delete: if isAdmin()
+        || (signedIn() && resource.data.reporterUid == request.auth.uid);
+    }
+    match /favorites/{favoriteId} {
+      allow read: if signedIn() && resource.data.uid == request.auth.uid;
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+    match /users/{userId} {
+      allow read: if signedIn() && (request.auth.uid == userId || isAdmin());
+      allow update: if isAdmin();
+    }
+  }
+}
