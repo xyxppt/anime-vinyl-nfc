@@ -113,12 +113,15 @@ async fn me(
         &features,
     );
 
+    let admin = policy.is_admin();
+    let banned = policy.is_banned();
+
     Ok(Json(MeResponse {
-        uid: claims.sub,
-        email: claims.email,
+        uid: claims.sub.clone(),
+        email: claims.email.clone(),
         email_verified: claims.email_verified.unwrap_or(false),
-        admin: policy.is_admin(),
-        banned: policy.is_banned(),
+        admin,
+        banned,
         features,
     }))
 }
