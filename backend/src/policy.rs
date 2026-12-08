@@ -1,3 +1,4 @@
+use crate::auth::FirebaseClaims;
 use serde_json::{Map, Value};
 use std::collections::HashMap;
 
@@ -5,13 +6,32 @@ use std::collections::HashMap;
 /// A missing feature flag defaults to enabled, matching featureOn().
 #[derive(Debug, Clone, Copy)]
 pub struct PolicyContext<'a> {
-    pub uid: Option<&'a str>,
-    pub admin: bool,
-    pub banned: bool,
-    pub features: &'a HashMap<String, bool>,
+    uid: Option<&'a str>,
+    admin: bool,
+    banned: bool,
+    features: &'a HashMap<String, bool>,
 }
 
-impl PolicyContext<'_> {
+impl<'a> PolicyContext<'a> {
+    /// Build authorization context from a Firebase ID token that has already
+    /// passed signature and claim verification. Admin status is derived only
+    /// from the server-configured UID allowlist, never from request data.
+    pub fn from_verified_claims(
+        claims: Option<&'a FirebaseClaims>,
+        admin_uids: &[String],
+        banned: bool,
+        features: &'a HashMap<String, bool>,
+    ) -> Self {
+        let uid = claims.map(|verified| verified.sub.as_str());
+        let admin = uid.is_some_and(|uid| admin_uids.iter().any(|configured| configured == uid));
+
+        Self {
+            uid,
+            admin,
+            banned,
+            features,
+        }
+    }
     fn signed_in(&self) -> bool {
         self.uid.is_some()
     }
@@ -358,7 +378,39 @@ mod tests {
         banned: bool,
         features: &'a HashMap<String, bool>,
     ) -> PolicyContext<'a> {
-        PolicyContext { uid, admin, banned, features }
+        PolicyContext {
+            uid,
+            admin,
+            banned,
+            features,
+        }
+    }
+
+    #[test]
+    fn admin_status_is_derived_from_verified_uid_and_server_allowlist() {
+        use crate::auth::FirebaseClaims;
+
+        let features = HashMap::new();
+        let claims = FirebaseClaims {
+            aud: "project".to_string(),
+            auth_time: 1,
+            exp: 2,
+            iat: 1,
+            iss: "https://securetoken.google.com/project".to_string(),
+            sub: "admin-user".to_string(),
+            user_id: Some("admin-user".to_string()),
+            email: None,
+            email_verified: Some(true),
+        };
+        let allowlist = vec!["admin-user".to_string()];
+        let ctx = PolicyContext::from_verified_claims(
+            Some(&claims),
+            &allowlist,
+            false,
+            &features,
+        );
+
+        assert!(ctx.is_admin());
     }
 
     #[test]
