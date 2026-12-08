@@ -1,11 +1,14 @@
 mod auth;
 
-use auth::{bearer_token, is_admin, FirebaseClaims, FirebaseTokenVerifier};
+use auth::{FirebaseClaims, FirebaseTokenVerifier, bearer_token, is_admin};
 use axum::{Json, Router, extract::State, http::HeaderValue, routing::get};
 use serde::Serialize;
 use std::{env, net::SocketAddr, sync::Arc};
 use tokio::net::TcpListener;
-use tower_http::{cors::{AllowOrigin, Any, CorsLayer}, trace::TraceLayer};
+use tower_http::{
+    cors::{AllowOrigin, Any, CorsLayer},
+    trace::TraceLayer,
+};
 use tracing_subscriber::EnvFilter;
 
 #[derive(Clone)]
@@ -59,7 +62,9 @@ async fn main() -> anyhow::Result<()> {
         .unwrap_or_else(|_| EnvFilter::new("anime_vinyl_api=info,tower_http=info"));
     tracing_subscriber::fmt().with_env_filter(filter).init();
 
-    let port = env::var("PORT").unwrap_or_else(|_| "8080".to_string()).parse::<u16>()?;
+    let port = env::var("PORT")
+        .unwrap_or_else(|_| "8080".to_string())
+        .parse::<u16>()?;
     let state = AppState {
         service_name: Arc::from("anime-vinyl-api"),
         token_verifier: Arc::new(FirebaseTokenVerifier::new()),
