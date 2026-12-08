@@ -8,6 +8,7 @@ Isolated Rust backend for the Anime Vinyl web project.
 - `GET /api/v1/health`: process health and Firebase Auth configuration status
 - `GET /api/v1/me`: verifies a Firebase Authentication ID token and returns its UID and server-side admin flag
 - Firebase public signing certificates are fetched from Google's Secure Token certificate endpoint and cached according to Cache-Control
+- `policy.rs` mirrors the supplied Firestore Security Rules as a pure authorization policy with unit tests; it is not yet connected to production database routes
 - CORS restricted to the Anime Vinyl GitHub Pages origin
 - GitHub Actions formatting, compile, and test checks
 
