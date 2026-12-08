@@ -36,8 +36,16 @@ impl<'a> PolicyContext<'a> {
         self.uid.is_some()
     }
 
-    fn is_admin(&self) -> bool {
+    pub fn is_admin(&self) -> bool {
         self.signed_in() && self.admin
+    }
+
+    pub fn is_banned(&self) -> bool {
+        self.banned
+    }
+
+    pub fn feature_enabled(&self, key: &str) -> bool {
+        self.feature_on(key)
     }
 
     fn feature_on(&self, key: &str) -> bool {
