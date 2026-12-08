@@ -6,9 +6,9 @@ Isolated Rust backend for the Anime Vinyl web project.
 
 - Axum/Tokio HTTP server
 - `GET /api/v1/health`: process health and Firebase Auth configuration status
-- `GET /api/v1/me`: verifies a Firebase Authentication ID token and returns its UID and server-side admin flag
+- `GET /api/v1/me`: verifies a Firebase Authentication ID token, then reads the caller's `users/{uid}` profile and public `config/features` document through Firestore REST using that same user token; returns UID, admin/banned status, and parsed feature flags
 - Firebase public signing certificates are fetched from Google's Secure Token certificate endpoint and cached according to Cache-Control
-- `policy.rs` mirrors the supplied Firestore Security Rules as a pure authorization policy with unit tests; its context can only derive admin status from already-verified Firebase claims and the server-side `ADMIN_UIDS` allowlist; it is not yet connected to production database routes
+- `policy.rs` mirrors the supplied Firestore Security Rules as a pure authorization policy with unit tests; its context derives admin status from verified Firebase claims and the server-side `ADMIN_UIDS` allowlist, and receives banned/feature state loaded from Firestore
 - CORS restricted to the Anime Vinyl GitHub Pages origin
 - GitHub Actions formatting, compile, and test checks
 
@@ -24,9 +24,9 @@ Set `FIREBASE_PROJECT_ID` to the Firebase project ID and `ADMIN_UIDS` to a comma
 
 ## Safety boundary
 
-This backend does **not** access Firestore or Realtime Database and does **not** read or write user data yet. The existing GitHub Pages app remains unchanged. No production frontend traffic should be routed here yet.
+The backend currently performs read-only Firestore lookups for `users/{uid}` and `config/features` on `GET /api/v1/me`. It does not write Firestore data and does not access Realtime Database. Requests use the caller's Firebase ID token, so the existing Firestore Security Rules remain active. The existing GitHub Pages app remains unchanged. No production frontend traffic should be routed here yet.
 
-Firebase ID token verification is not a substitute for per-resource authorization. Before database routes are added, implement and test user ownership, banned-user checks, feature flags, field validation, and admin authorization in the backend. Firebase Admin privileges bypass Firestore Security Rules; any future privileged data access must reproduce the required rules explicitly.
+Firebase ID token verification is not a substitute for per-resource authorization. Before data mutation routes are added, implement and test user ownership, banned-user checks, feature flags, field validation, and admin authorization in the backend. Firebase Admin privileges bypass Firestore Security Rules; any future privileged data access must reproduce the required rules explicitly.
 
 Never commit Firebase service-account JSON, private keys, access tokens, or production secrets. Use managed identity / Secret Manager for later Cloud Run deployment.
 
