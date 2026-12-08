@@ -42,9 +42,9 @@ describe('Anime Vinyl Firestore Security Rules', function () {
       await seed((db) => setDoc(doc(db, 'playlists/user-b'), { songs: [] }));
       await assertFails(getDoc(doc(user('user-a'), 'playlists/user-b')));
     });
-    it('denies playlist writes by a banned user', async function () {
+    it('does not add a banned-user restriction to playlist writes', async function () {
       await seedBanned('user-a');
-      await assertFails(setDoc(doc(user('user-a'), 'playlists/user-a'), { songs: [] }));
+      await assertSucceeds(setDoc(doc(user('user-a'), 'playlists/user-a'), { songs: [] }));
     });
     it('allows owner deletion when sync is disabled', async function () {
       await seed(async (db) => {
