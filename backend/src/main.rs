@@ -1,4 +1,9 @@
-use axum::{extract::State, http::HeaderValue, routing::get, Json, Router};
+use axum::{
+    extract::State,
+    http::HeaderValue,
+    routing::get,
+    Json, Router,
+};
 use serde::Serialize;
 use std::{env, net::SocketAddr, sync::Arc};
 use tokio::net::TcpListener;
@@ -32,8 +37,9 @@ async fn health(State(state): State<AppState>) -> Json<HealthResponse> {
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    let filter = EnvFilter::try_from_default_env()
-        .unwrap_or_else(|_| EnvFilter::new("anime_vinyl_api=info,tower_http=info"));
+    let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| {
+        EnvFilter::new("anime_vinyl_api=info,tower_http=info")
+    });
     tracing_subscriber::fmt().with_env_filter(filter).init();
 
     let port = env::var("PORT")
