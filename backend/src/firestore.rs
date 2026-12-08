@@ -73,6 +73,19 @@ impl FirestoreRestClient {
 
     /// Reads one document on behalf of the authenticated Firebase user.
     /// The token is forwarded only to Google's Firestore API.
+    pub async fn get_document_optional(
+        &self,
+        firebase_id_token: &str,
+        collection: &str,
+        document_id: &str,
+    ) -> Result<Option<Value>, FirestoreError> {
+        match self.get_document(firebase_id_token, collection, document_id).await {
+            Ok(document) => Ok(Some(document)),
+            Err(FirestoreError::Http { status: StatusCode::NOT_FOUND, .. }) => Ok(None),
+            Err(error) => Err(error),
+        }
+    }
+
     pub async fn get_document(
         &self,
         firebase_id_token: &str,
@@ -101,6 +114,42 @@ impl FirestoreRestClient {
     }
 }
 
+
+/// Interpret the Firestore REST representation of users/{uid}.
+/// Only the exact "banned" status blocks the account, matching the supplied rules.
+pub fn user_is_banned(document: Option<&Value>) -> bool {
+    document
+        .and_then(|value| value.get("fields"))
+        .and_then(|fields| fields.get("status"))
+        .and_then(|status| status.get("stringValue"))
+        .and_then(Value::as_str)
+        == Some("banned")
+}
+
+/// Convert config/features into the policy map. A missing or malformed
+/// enabled field defaults to true, matching featureOn() in firestore.rules.
+pub fn parse_feature_flags(document: Option<&Value>) -> std::collections::HashMap<String, bool> {
+    let mut flags = std::collections::HashMap::new();
+    let Some(fields) = document
+        .and_then(|value| value.get("fields"))
+        .and_then(Value::as_object)
+    else {
+        return flags;
+    };
+
+    for (key, feature) in fields {
+        let explicitly_disabled = feature
+            .get("mapValue")
+            .and_then(|map| map.get("fields"))
+            .and_then(|nested| nested.get("enabled"))
+            .and_then(|enabled| enabled.get("booleanValue"))
+            .and_then(Value::as_bool)
+            == Some(false);
+        flags.insert(key.clone(), !explicitly_disabled);
+    }
+    flags
+}
+
 fn valid_path_segment(value: &str) -> bool {
     !value.is_empty()
         && value
@@ -110,7 +159,43 @@ fn valid_path_segment(value: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{FirestoreError, FirestoreRestClient, valid_path_segment};
+    use super::{
+        FirestoreError, FirestoreRestClient, parse_feature_flags, user_is_banned,
+        valid_path_segment,
+    };
+    use serde_json::json;
+
+    #[test]
+    fn reads_banned_status_from_firestore_rest_document() {
+        assert!(user_is_banned(Some(&json!({
+            "fields": { "status": { "stringValue": "banned" } }
+        }))));
+        assert!(!user_is_banned(Some(&json!({
+            "fields": { "status": { "stringValue": "active" } }
+        }))));
+        assert!(!user_is_banned(None));
+    }
+
+    #[test]
+    fn feature_flags_default_to_enabled_unless_explicitly_false() {
+        let document = json!({
+            "fields": {
+                "sync": { "mapValue": { "fields": {
+                    "enabled": { "booleanValue": false }
+                }}},
+                "share": { "mapValue": { "fields": {
+                    "enabled": { "booleanValue": true }
+                }}},
+                "poster": { "mapValue": { "fields": {} }}
+            }
+        });
+        let flags = parse_feature_flags(Some(&document));
+
+        assert_eq!(flags.get("sync"), Some(&false));
+        assert_eq!(flags.get("share"), Some(&true));
+        assert_eq!(flags.get("poster"), Some(&true));
+        assert!(parse_feature_flags(None).is_empty());
+    }
 
     #[test]
     fn accepts_expected_project_id_format() {
