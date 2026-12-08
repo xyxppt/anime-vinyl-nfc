@@ -53,6 +53,10 @@ describe('Anime Vinyl Firestore Security Rules', function () {
       });
       await assertSucceeds(deleteDoc(doc(user('user-a'), 'playlists/user-a')));
     });
+    it('blocks playlist creation when sync is disabled', async function () {
+      await seed((db) => setDoc(doc(db, 'config/features'), { sync: { enabled: false } }));
+      await assertFails(setDoc(doc(user('user-a'), 'playlists/user-a'), { songs: [] }));
+    });
   });
 
   describe('shared playlists', function () {
