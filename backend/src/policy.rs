@@ -1,0 +1,458 @@
+use serde_json::{Map, Value};
+use std::collections::HashMap;
+
+/// Mirrors the identity and feature-flag inputs used by firestore.rules.
+/// A missing feature flag defaults to enabled, matching featureOn().
+#[derive(Debug, Clone, Copy)]
+pub struct PolicyContext<'a> {
+    pub uid: Option<&'a str>,
+    pub admin: bool,
+    pub banned: bool,
+    pub features: &'a HashMap<String, bool>,
+}
+
+impl PolicyContext<'_> {
+    fn signed_in(&self) -> bool {
+        self.uid.is_some()
+    }
+
+    fn feature_on(&self, key: &str) -> bool {
+        self.features.get(key).copied().unwrap_or(true)
+    }
+
+    fn owns(&self, value: Option<&Value>, field: &str) -> bool {
+        match (self.uid, value.and_then(|doc| doc.get(field)).and_then(Value::as_str)) {
+            (Some(uid), Some(owner)) => uid == owner,
+            _ => false,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Operation {
+    Get,
+    List,
+    Create,
+    Update,
+    Delete,
+}
+
+/// Evaluate one document operation using the rules supplied for Anime Vinyl.
+/// For list queries, callers must still ensure Firestore can prove that every
+/// possible result satisfies the corresponding rule; this function models the
+/// collection-level list permission only.
+pub fn authorize(
+    collection: &str,
+    document_id: &str,
+    operation: Operation,
+    existing: Option<&Value>,
+    incoming: Option<&Value>,
+    context: &PolicyContext<'_>,
+) -> bool {
+    match collection {
+        "config" => match operation {
+            Operation::Get | Operation::List => true,
+            Operation::Create | Operation::Update | Operation::Delete => context.admin,
+        },
+        "playlists" => match operation {
+            Operation::Get | Operation::List => {
+                context.uid.is_some_and(|uid| uid == document_id)
+            }
+            Operation::Create | Operation::Update => {
+                context.uid.is_some_and(|uid| uid == document_id)
+                    && (context.admin || context.feature_on("sync"))
+            }
+            Operation::Delete => context.uid.is_some_and(|uid| uid == document_id),
+        },
+        "shared" => match operation {
+            Operation::Get => true,
+            Operation::List => context.admin,
+            Operation::Create => {
+                context.signed_in()
+                    && !context.banned
+                    && context.owns(incoming, "owner")
+                    && (context.admin || context.feature_on("share"))
+            }
+            Operation::Update => {
+                context.admin
+                    || (context.signed_in()
+                        && !context.banned
+                        && context.owns(existing, "owner")
+                        && same_field(existing, incoming, "owner")
+                        && context.feature_on("share"))
+            }
+            Operation::Delete => {
+                context.admin
+                    || (context.signed_in()
+                        && !context.banned
+                        && context.owns(existing, "owner"))
+            }
+        },
+        "explore_playlists" => match operation {
+            Operation::Get | Operation::List => true,
+            Operation::Create => {
+                context.signed_in()
+                    && !context.banned
+                    && context.owns(incoming, "ownerUid")
+                    && valid_explore(incoming)
+                    && (context.admin || context.feature_on("explore"))
+            }
+            Operation::Update => {
+                context.admin
+                    || (context.signed_in()
+                        && !context.banned
+                        && context.owns(existing, "ownerUid")
+                        && same_field(existing, incoming, "ownerUid")
+                        && valid_explore(incoming)
+                        && context.feature_on("explore"))
+                    || views_incremented_by_one(existing, incoming)
+            }
+            Operation::Delete => {
+                context.admin
+                    || (context.signed_in()
+                        && !context.banned
+                        && context.owns(existing, "ownerUid"))
+            }
+        },
+        "reports" => match operation {
+            Operation::Get | Operation::List => context.admin,
+            Operation::Create => {
+                context.signed_in()
+                    && !context.banned
+                    && valid_report(incoming, context.uid)
+            }
+            Operation::Update | Operation::Delete => context.admin,
+        },
+        "movies" => match operation {
+            Operation::Get | Operation::List => true,
+            Operation::Create => {
+                context.signed_in()
+                    && !context.banned
+                    && valid_movie_create(incoming, context)
+            }
+            Operation::Update => {
+                context.admin
+                    || (context.signed_in()
+                        && !context.banned
+                        && context.owns(existing, "createdBy")
+                        && same_field(existing, incoming, "createdBy")
+                        && same_field(existing, incoming, "status"))
+            }
+            Operation::Delete => {
+                context.admin
+                    || (context.signed_in() && context.owns(existing, "createdBy"))
+            }
+        },
+        "bonuses" => match operation {
+            Operation::Get | Operation::List => true,
+            Operation::Create => {
+                context.signed_in()
+                    && !context.banned
+                    && valid_bonus_create(incoming, context)
+            }
+            Operation::Update => {
+                context.admin
+                    || (context.signed_in()
+                        && !context.banned
+                        && context.owns(existing, "createdBy")
+                        && same_field(existing, incoming, "createdBy")
+                        && same_field(existing, incoming, "status"))
+            }
+            Operation::Delete => {
+                context.admin
+                    || (context.signed_in() && context.owns(existing, "createdBy"))
+            }
+        },
+        "cinemas" | "branches" => match operation {
+            Operation::Get | Operation::List => true,
+            Operation::Create | Operation::Update | Operation::Delete => context.admin,
+        },
+        "stock_reports" => match operation {
+            Operation::Get | Operation::List => true,
+            Operation::Create => {
+                context.signed_in()
+                    && !context.banned
+                    && valid_stock_report_create(incoming, context)
+            }
+            Operation::Update => context.admin,
+            Operation::Delete => {
+                context.admin
+                    || (context.signed_in() && context.owns(existing, "reporterUid"))
+            }
+        },
+        "favorites" => match operation {
+            Operation::Get | Operation::List => {
+                context.owns(existing, "uid")
+            }
+            Operation::Create => {
+                context.signed_in() && context.owns(incoming, "uid")
+            }
+            // The original rules check the existing document owner only;
+            // they do not require the updated uid field to remain unchanged.
+            Operation::Update | Operation::Delete => {
+                context.signed_in() && context.owns(existing, "uid")
+            }
+        },
+        "users" => match operation {
+            Operation::Get | Operation::List => {
+                context.admin || context.uid.is_some_and(|uid| uid == document_id)
+            }
+            Operation::Update => context.admin,
+            Operation::Create | Operation::Delete => false,
+        },
+        _ => false,
+    }
+}
+
+fn same_field(existing: Option<&Value>, incoming: Option<&Value>, field: &str) -> bool {
+    existing.and_then(|doc| doc.get(field)) == incoming.and_then(|doc| doc.get(field))
+}
+
+fn string_len_at_most(value: Option<&Value>, field: &str, max: usize, allow_empty: bool) -> bool {
+    let Some(value) = value.and_then(|doc| doc.get(field)) else {
+        return false;
+    };
+    let Some(text) = value.as_str() else {
+        return false;
+    };
+    let len = text.chars().count();
+    len <= max && (allow_empty || len > 0)
+}
+
+fn valid_explore(document: Option<&Value>) -> bool {
+    let Some(document) = document.and_then(Value::as_object) else {
+        return false;
+    };
+
+    optional_string_limit(document, "name", 200)
+        && optional_string_limit(document, "ownerName", 20)
+        && optional_list_limit(document, "songs", 500)
+}
+
+fn optional_string_limit(document: &Map<String, Value>, key: &str, max: usize) -> bool {
+    match document.get(key) {
+        None => true,
+        Some(Value::String(value)) => value.chars().count() <= max,
+        Some(_) => false,
+    }
+}
+
+fn optional_list_limit(document: &Map<String, Value>, key: &str, max: usize) -> bool {
+    match document.get(key) {
+        None => true,
+        Some(Value::Array(values)) => values.len() <= max,
+        Some(_) => false,
+    }
+}
+
+fn views_incremented_by_one(existing: Option<&Value>, incoming: Option<&Value>) -> bool {
+    let (Some(old), Some(new)) = (
+        existing.and_then(Value::as_object),
+        incoming.and_then(Value::as_object),
+    ) else {
+        return false;
+    };
+
+    let changed: Vec<&str> = old
+        .keys()
+        .chain(new.keys())
+        .filter(|key| old.get(*key) != new.get(*key))
+        .map(String::as_str)
+        .collect();
+    if changed.iter().any(|key| *key != "views") {
+        return false;
+    }
+
+    let old_views = old.get("views").and_then(Value::as_i64).unwrap_or(0);
+    let Some(new_views) = new.get("views").and_then(Value::as_i64) else {
+        return false;
+    };
+    old_views.checked_add(1) == Some(new_views)
+}
+
+fn valid_report(document: Option<&Value>, uid: Option<&str>) -> bool {
+    let Some(document) = document.and_then(Value::as_object) else {
+        return false;
+    };
+    let allowed = ["target", "name", "reason", "reporter", "at"];
+    document.keys().all(|key| allowed.contains(&key.as_str()))
+        && uid.is_some_and(|uid| document.get("reporter").and_then(Value::as_str) == Some(uid))
+        && string_len_at_most(document_value(document), "reason", 200, true)
+        && string_len_at_most(document_value(document), "name", 80, true)
+}
+
+fn document_value(document: &Map<String, Value>) -> Option<&Value> {
+    // A temporary Value is unnecessary; this helper is only used to share the
+    // field length validator, so callers should use direct checks instead.
+    let _ = document;
+    None
+}
+
+fn valid_movie_create(document: Option<&Value>, context: &PolicyContext<'_>) -> bool {
+    let Some(document) = document.and_then(Value::as_object) else {
+        return false;
+    };
+    let title_ok = document
+        .get("title")
+        .and_then(Value::as_str)
+        .is_some_and(|title| !title.is_empty() && title.chars().count() <= 100);
+    let owner_ok = context.uid.is_some_and(|uid| {
+        document.get("createdBy").and_then(Value::as_str) == Some(uid)
+    });
+    let status_ok = document.get("status").and_then(Value::as_str) == Some("pending")
+        || (context.admin
+            && document.get("status").and_then(Value::as_str) == Some("published"));
+    title_ok && owner_ok && status_ok && (context.admin || context.feature_on("poster"))
+}
+
+fn valid_bonus_create(document: Option<&Value>, context: &PolicyContext<'_>) -> bool {
+    let Some(document) = document.and_then(Value::as_object) else {
+        return false;
+    };
+    let title_ok = document
+        .get("title")
+        .and_then(Value::as_str)
+        .is_some_and(|title| !title.is_empty() && title.chars().count() <= 60);
+    let owner_ok = context.uid.is_some_and(|uid| {
+        document.get("createdBy").and_then(Value::as_str) == Some(uid)
+    });
+    title_ok
+        && owner_ok
+        && document.get("status").and_then(Value::as_str) == Some("published")
+        && (context.admin || context.feature_on("poster"))
+}
+
+fn valid_stock_report_create(document: Option<&Value>, context: &PolicyContext<'_>) -> bool {
+    let Some(document) = document.and_then(Value::as_object) else {
+        return false;
+    };
+    let note_ok = match document.get("note") {
+        None => true,
+        Some(Value::String(note)) => note.chars().count() <= 200,
+        Some(_) => false,
+    };
+    note_ok
+        && document.get("status").and_then(Value::as_str) == Some("approved")
+        && context.uid.is_some_and(|uid| {
+            document.get("reporterUid").and_then(Value::as_str) == Some(uid)
+        })
+        && (context.admin || context.feature_on("poster"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Operation, PolicyContext, authorize};
+    use serde_json::json;
+    use std::collections::HashMap;
+
+    fn context<'a>(
+        uid: Option<&'a str>,
+        admin: bool,
+        banned: bool,
+        features: &'a HashMap<String, bool>,
+    ) -> PolicyContext<'a> {
+        PolicyContext { uid, admin, banned, features }
+    }
+
+    #[test]
+    fn missing_feature_flags_default_to_enabled() {
+        let features = HashMap::new();
+        let ctx = context(Some("u1"), false, false, &features);
+        assert!(authorize(
+            "playlists", "u1", Operation::Update,
+            Some(&json!({})), Some(&json!({})), &ctx
+        ));
+    }
+
+    #[test]
+    fn disabled_sync_blocks_playlist_write_but_not_delete() {
+        let features = HashMap::from([("sync".to_string(), false)]);
+        let ctx = context(Some("u1"), false, false, &features);
+        assert!(!authorize("playlists", "u1", Operation::Update, None, Some(&json!({})), &ctx));
+        assert!(authorize("playlists", "u1", Operation::Delete, Some(&json!({})), None, &ctx));
+    }
+
+    #[test]
+    fn shared_documents_are_publicly_gettable_but_not_listable() {
+        let features = HashMap::new();
+        let guest = context(None, false, false, &features);
+        assert!(authorize("shared", "s1", Operation::Get, None, None, &guest));
+        assert!(!authorize("shared", "s1", Operation::List, None, None, &guest));
+    }
+
+    #[test]
+    fn banned_users_cannot_create_shared_documents() {
+        let features = HashMap::new();
+        let banned = context(Some("u1"), false, true, &features);
+        assert!(!authorize(
+            "shared", "s1", Operation::Create, None,
+            Some(&json!({"owner":"u1"})), &banned
+        ));
+    }
+
+    #[test]
+    fn explore_view_increment_is_public_but_cannot_change_other_fields() {
+        let features = HashMap::new();
+        let guest = context(None, false, false, &features);
+        let old = json!({"views": 4, "name": "playlist"});
+        let increment = json!({"views": 5, "name": "playlist"});
+        let tampered = json!({"views": 5, "name": "changed"});
+        assert!(authorize("explore_playlists", "e1", Operation::Update, Some(&old), Some(&increment), &guest));
+        assert!(!authorize("explore_playlists", "e1", Operation::Update, Some(&old), Some(&tampered), &guest));
+    }
+
+    #[test]
+    fn explore_validates_optional_field_types_and_limits() {
+        let features = HashMap::new();
+        let owner = context(Some("u1"), false, false, &features);
+        assert!(authorize(
+            "explore_playlists", "e1", Operation::Create, None,
+            Some(&json!({"ownerUid":"u1","name":"ok","songs":[]})), &owner
+        ));
+        assert!(!authorize(
+            "explore_playlists", "e1", Operation::Create, None,
+            Some(&json!({"ownerUid":"u1","songs":"not-a-list"})), &owner
+        ));
+    }
+
+    #[test]
+    fn reports_require_allowed_keys_and_matching_reporter() {
+        let features = HashMap::new();
+        let owner = context(Some("u1"), false, false, &features);
+        assert!(authorize(
+            "reports", "r1", Operation::Create, None,
+            Some(&json!({"reporter":"u1","reason":"spam","name":"x"})), &owner
+        ));
+        assert!(!authorize(
+            "reports", "r1", Operation::Create, None,
+            Some(&json!({"reporter":"u2","reason":"spam","extra":true})), &owner
+        ));
+    }
+
+    #[test]
+    fn movie_creator_cannot_change_created_by_or_status() {
+        let features = HashMap::new();
+        let owner = context(Some("u1"), false, false, &features);
+        let old = json!({"createdBy":"u1","status":"pending"});
+        let changed = json!({"createdBy":"u2","status":"published"});
+        assert!(!authorize("movies", "m1", Operation::Update, Some(&old), Some(&changed), &owner));
+    }
+
+    #[test]
+    fn favorites_update_checks_existing_owner_only() {
+        let features = HashMap::new();
+        let owner = context(Some("u1"), false, false, &features);
+        let old = json!({"uid":"u1"});
+        let changed = json!({"uid":"u2"});
+        assert!(authorize("favorites", "f1", Operation::Update, Some(&old), Some(&changed), &owner));
+    }
+
+    #[test]
+    fn users_are_private_and_only_admin_can_update() {
+        let features = HashMap::new();
+        let user = context(Some("u1"), false, false, &features);
+        assert!(authorize("users", "u1", Operation::Get, None, None, &user));
+        assert!(!authorize("users", "u2", Operation::Get, None, None, &user));
+        assert!(!authorize("users", "u1", Operation::Update, None, Some(&json!({})), &user));
+    }
+}
