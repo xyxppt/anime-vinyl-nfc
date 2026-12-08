@@ -191,10 +191,7 @@ mod tests {
     #[test]
     fn rejects_non_bearer_authorization_scheme() {
         let mut headers = HeaderMap::new();
-        headers.insert(
-            AUTHORIZATION,
-            HeaderValue::from_static("Basic abc123"),
-        );
+        headers.insert(AUTHORIZATION, HeaderValue::from_static("Basic abc123"));
 
         assert!(matches!(
             bearer_token(&headers),
