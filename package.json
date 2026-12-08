@@ -1,0 +1,12 @@
+{
+  "name": "anime-vinyl-firestore-rules-tests",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "mocha --timeout 15000 tests/firestore.rules.test.js" },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "4.0.1",
+    "firebase": "11.10.0",
+    "firebase-tools": "14.22.0",
+    "mocha": "11.1.0"
+  }
+}
