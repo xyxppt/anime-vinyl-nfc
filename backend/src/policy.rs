@@ -16,6 +16,10 @@ impl PolicyContext<'_> {
         self.uid.is_some()
     }
 
+    fn is_admin(&self) -> bool {
+        self.signed_in() && self.admin
+    }
+
     fn feature_on(&self, key: &str) -> bool {
         self.features.get(key).copied().unwrap_or(true)
     }
@@ -52,7 +56,7 @@ pub fn authorize(
     match collection {
         "config" => match operation {
             Operation::Get | Operation::List => true,
-            Operation::Create | Operation::Update | Operation::Delete => context.admin,
+            Operation::Create | Operation::Update | Operation::Delete => context.is_admin(),
         },
         "playlists" => match operation {
             Operation::Get | Operation::List => {
@@ -60,21 +64,21 @@ pub fn authorize(
             }
             Operation::Create | Operation::Update => {
                 context.uid.is_some_and(|uid| uid == document_id)
-                    && (context.admin || context.feature_on("sync"))
+                    && (context.is_admin() || context.feature_on("sync"))
             }
             Operation::Delete => context.uid.is_some_and(|uid| uid == document_id),
         },
         "shared" => match operation {
             Operation::Get => true,
-            Operation::List => context.admin,
+            Operation::List => context.is_admin(),
             Operation::Create => {
                 context.signed_in()
                     && !context.banned
                     && context.owns(incoming, "owner")
-                    && (context.admin || context.feature_on("share"))
+                    && (context.is_admin() || context.feature_on("share"))
             }
             Operation::Update => {
-                context.admin
+                context.is_admin()
                     || (context.signed_in()
                         && !context.banned
                         && context.owns(existing, "owner")
@@ -82,7 +86,7 @@ pub fn authorize(
                         && context.feature_on("share"))
             }
             Operation::Delete => {
-                context.admin
+                context.is_admin()
                     || (context.signed_in()
                         && !context.banned
                         && context.owns(existing, "owner"))
@@ -95,10 +99,10 @@ pub fn authorize(
                     && !context.banned
                     && context.owns(incoming, "ownerUid")
                     && valid_explore(incoming)
-                    && (context.admin || context.feature_on("explore"))
+                    && (context.is_admin() || context.feature_on("explore"))
             }
             Operation::Update => {
-                context.admin
+                context.is_admin()
                     || (context.signed_in()
                         && !context.banned
                         && context.owns(existing, "ownerUid")
@@ -108,20 +112,20 @@ pub fn authorize(
                     || views_incremented_by_one(existing, incoming)
             }
             Operation::Delete => {
-                context.admin
+                context.is_admin()
                     || (context.signed_in()
                         && !context.banned
                         && context.owns(existing, "ownerUid"))
             }
         },
         "reports" => match operation {
-            Operation::Get | Operation::List => context.admin,
+            Operation::Get | Operation::List => context.is_admin(),
             Operation::Create => {
                 context.signed_in()
                     && !context.banned
                     && valid_report(incoming, context.uid)
             }
-            Operation::Update | Operation::Delete => context.admin,
+            Operation::Update | Operation::Delete => context.is_admin(),
         },
         "movies" => match operation {
             Operation::Get | Operation::List => true,
@@ -131,7 +135,7 @@ pub fn authorize(
                     && valid_movie_create(incoming, context)
             }
             Operation::Update => {
-                context.admin
+                context.is_admin()
                     || (context.signed_in()
                         && !context.banned
                         && context.owns(existing, "createdBy")
@@ -139,7 +143,7 @@ pub fn authorize(
                         && same_field(existing, incoming, "status"))
             }
             Operation::Delete => {
-                context.admin
+                context.is_admin()
                     || (context.signed_in() && context.owns(existing, "createdBy"))
             }
         },
@@ -151,7 +155,7 @@ pub fn authorize(
                     && valid_bonus_create(incoming, context)
             }
             Operation::Update => {
-                context.admin
+                context.is_admin()
                     || (context.signed_in()
                         && !context.banned
                         && context.owns(existing, "createdBy")
@@ -159,13 +163,13 @@ pub fn authorize(
                         && same_field(existing, incoming, "status"))
             }
             Operation::Delete => {
-                context.admin
+                context.is_admin()
                     || (context.signed_in() && context.owns(existing, "createdBy"))
             }
         },
         "cinemas" | "branches" => match operation {
             Operation::Get | Operation::List => true,
-            Operation::Create | Operation::Update | Operation::Delete => context.admin,
+            Operation::Create | Operation::Update | Operation::Delete => context.is_admin(),
         },
         "stock_reports" => match operation {
             Operation::Get | Operation::List => true,
@@ -174,9 +178,9 @@ pub fn authorize(
                     && !context.banned
                     && valid_stock_report_create(incoming, context)
             }
-            Operation::Update => context.admin,
+            Operation::Update => context.is_admin(),
             Operation::Delete => {
-                context.admin
+                context.is_admin()
                     || (context.signed_in() && context.owns(existing, "reporterUid"))
             }
         },
@@ -195,9 +199,9 @@ pub fn authorize(
         },
         "users" => match operation {
             Operation::Get | Operation::List => {
-                context.admin || context.uid.is_some_and(|uid| uid == document_id)
+                context.is_admin() || context.uid.is_some_and(|uid| uid == document_id)
             }
-            Operation::Update => context.admin,
+            Operation::Update => context.is_admin(),
             Operation::Create | Operation::Delete => false,
         },
         _ => false,
@@ -208,15 +212,11 @@ fn same_field(existing: Option<&Value>, incoming: Option<&Value>, field: &str) -
     existing.and_then(|doc| doc.get(field)) == incoming.and_then(|doc| doc.get(field))
 }
 
-fn string_len_at_most(value: Option<&Value>, field: &str, max: usize, allow_empty: bool) -> bool {
-    let Some(value) = value.and_then(|doc| doc.get(field)) else {
-        return false;
-    };
-    let Some(text) = value.as_str() else {
-        return false;
-    };
-    let len = text.chars().count();
-    len <= max && (allow_empty || len > 0)
+fn map_string_len_at_most(document: &Map<String, Value>, field: &str, max: usize) -> bool {
+    document
+        .get(field)
+        .and_then(Value::as_str)
+        .is_some_and(|value| value.chars().count() <= max)
 }
 
 fn valid_explore(document: Option<&Value>) -> bool {
@@ -263,7 +263,15 @@ fn views_incremented_by_one(existing: Option<&Value>, incoming: Option<&Value>) 
         return false;
     }
 
-    let old_views = old.get("views").and_then(Value::as_i64).unwrap_or(0);
+    let old_views = match old.get("views") {
+        None => 0,
+        Some(value) => {
+            let Some(value) = value.as_i64() else {
+                return false;
+            };
+            value
+        }
+    };
     let Some(new_views) = new.get("views").and_then(Value::as_i64) else {
         return false;
     };
@@ -277,15 +285,8 @@ fn valid_report(document: Option<&Value>, uid: Option<&str>) -> bool {
     let allowed = ["target", "name", "reason", "reporter", "at"];
     document.keys().all(|key| allowed.contains(&key.as_str()))
         && uid.is_some_and(|uid| document.get("reporter").and_then(Value::as_str) == Some(uid))
-        && string_len_at_most(document_value(document), "reason", 200, true)
-        && string_len_at_most(document_value(document), "name", 80, true)
-}
-
-fn document_value(document: &Map<String, Value>) -> Option<&Value> {
-    // A temporary Value is unnecessary; this helper is only used to share the
-    // field length validator, so callers should use direct checks instead.
-    let _ = document;
-    None
+        && map_string_len_at_most(document, "reason", 200)
+        && map_string_len_at_most(document, "name", 80)
 }
 
 fn valid_movie_create(document: Option<&Value>, context: &PolicyContext<'_>) -> bool {
@@ -300,9 +301,9 @@ fn valid_movie_create(document: Option<&Value>, context: &PolicyContext<'_>) -> 
         document.get("createdBy").and_then(Value::as_str) == Some(uid)
     });
     let status_ok = document.get("status").and_then(Value::as_str) == Some("pending")
-        || (context.admin
+        || (context.is_admin()
             && document.get("status").and_then(Value::as_str) == Some("published"));
-    title_ok && owner_ok && status_ok && (context.admin || context.feature_on("poster"))
+    title_ok && owner_ok && status_ok && (context.is_admin() || context.feature_on("poster"))
 }
 
 fn valid_bonus_create(document: Option<&Value>, context: &PolicyContext<'_>) -> bool {
@@ -319,7 +320,7 @@ fn valid_bonus_create(document: Option<&Value>, context: &PolicyContext<'_>) -> 
     title_ok
         && owner_ok
         && document.get("status").and_then(Value::as_str) == Some("published")
-        && (context.admin || context.feature_on("poster"))
+        && (context.is_admin() || context.feature_on("poster"))
 }
 
 fn valid_stock_report_create(document: Option<&Value>, context: &PolicyContext<'_>) -> bool {
@@ -336,7 +337,7 @@ fn valid_stock_report_create(document: Option<&Value>, context: &PolicyContext<'
         && context.uid.is_some_and(|uid| {
             document.get("reporterUid").and_then(Value::as_str) == Some(uid)
         })
-        && (context.admin || context.feature_on("poster"))
+        && (context.is_admin() || context.feature_on("poster"))
 }
 
 #[cfg(test)]
