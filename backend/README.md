@@ -35,7 +35,7 @@ Isolated Rust backend for the Anime Vinyl web project.
 - Firestore REST transport now has authenticated document-level get/create/replace/delete methods; these are internal building blocks and are not yet exposed as public API routes
 - Firebase public signing certificates are fetched from Google's Secure Token certificate endpoint and cached according to Cache-Control
 - `policy.rs` mirrors the supplied Firestore Security Rules as a pure authorization policy with unit tests; its context derives admin status from verified Firebase claims and the server-side `ADMIN_UIDS` allowlist, and receives banned/feature state loaded from Firestore
-- CORS restricted to the Anime Vinyl GitHub Pages origin
+- CORS defaults to the Anime Vinyl GitHub Pages origin; optional `CORS_ALLOWED_ORIGINS` supports a comma-separated allowlist for isolated staging/local browser tests
 - GitHub Actions formatting, compile, and test checks
 
 ## Authentication
@@ -113,7 +113,7 @@ Then check the health endpoint:
 curl http://localhost:8080/api/v1/health
 ```
 
-The container listens on port `8080` by default and runs as a non-root user. Set `PORT` if the hosting platform provides a different port. The minimum Firebase configuration for authenticated API routes is `FIREBASE_PROJECT_ID` and `ADMIN_UIDS`; `RUST_LOG` controls logging verbosity.
+The container listens on port `8080` by default and runs as a non-root user. Set `PORT` if the hosting platform provides a different port. The minimum Firebase configuration for authenticated API routes is `FIREBASE_PROJECT_ID` and `ADMIN_UIDS`; `RUST_LOG` controls logging verbosity. `CORS_ALLOWED_ORIGINS` is an optional comma-separated exact-origin allowlist; when omitted, it defaults to `https://xyxppt.github.io`. Keep staging origins separate from production and never use a wildcard.
 
 This only builds and runs the container locally. The GitHub Actions container workflow verifies that the image can be built; it does not publish the image, create a cloud service, configure secrets, or deploy anything.
 
