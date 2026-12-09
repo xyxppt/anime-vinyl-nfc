@@ -5,15 +5,15 @@
 (function (window) {
   'use strict';
 
-  var baseUrl = String(window.AV_API_BASE || '').trim().replace(/\\/+$/, '');
+  var baseUrl = String(window.AV_API_BASE || '').trim().replace(/\/+$/, '');
 
   function configure(url) {
-    baseUrl = String(url || '').trim().replace(/\\/+$/, '');
+    baseUrl = String(url || '').trim().replace(/\/+$/, '');
     return baseUrl;
   }
 
   function isConfigured() {
-    return /^https?:\\/\\//i.test(baseUrl);
+    return /^https?:\/\//i.test(baseUrl);
   }
 
   function pathId(value) {
