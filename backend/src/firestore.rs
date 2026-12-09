@@ -1,4 +1,4 @@
-use reqwest::{Client, StatusCode};
+use reqwest::{Client, StatusCode, Url};
 use serde_json::Value;
 use std::{env, fmt};
 
@@ -15,9 +15,7 @@ pub enum FirestoreError {
 impl fmt::Display for FirestoreError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::MissingProjectConfiguration => {
-                write!(f, "Firebase project is not configured")
-            }
+            Self::MissingProjectConfiguration => write!(f, "Firebase project is not configured"),
             Self::InvalidPath => write!(f, "Invalid Firestore document path"),
             Self::Request(_) => write!(f, "Firestore request failed"),
             Self::Http { status, .. } => {
@@ -29,10 +27,10 @@ impl fmt::Display for FirestoreError {
 
 impl std::error::Error for FirestoreError {}
 
-/// A minimal Firestore REST transport.
+/// Firestore REST transport.
 ///
-/// Requests use the caller's Firebase Authentication ID token, not a service
-/// account token. Firestore therefore evaluates the existing Security Rules.
+/// Every request uses the caller's Firebase ID token, not a service-account
+/// credential. Firestore therefore evaluates the existing Security Rules.
 pub struct FirestoreRestClient {
     client: Client,
     project_id: String,
@@ -60,19 +58,30 @@ impl FirestoreRestClient {
         })
     }
 
-    fn document_url(&self, collection: &str, document_id: &str) -> Result<String, FirestoreError> {
-        if !valid_path_segment(collection) || !valid_path_segment(document_id) {
+    fn collection_url(&self, collection: &str) -> Result<String, FirestoreError> {
+        if !valid_path_segment(collection) {
             return Err(FirestoreError::InvalidPath);
         }
 
         Ok(format!(
-            "{FIRESTORE_API_BASE}/projects/{}/databases/(default)/documents/{}/{}",
-            self.project_id, collection, document_id
+            "{FIRESTORE_API_BASE}/projects/{}/databases/(default)/documents/{}",
+            self.project_id, collection
+        ))
+    }
+
+    fn document_url(&self, collection: &str, document_id: &str) -> Result<String, FirestoreError> {
+        if !valid_path_segment(document_id) {
+            return Err(FirestoreError::InvalidPath);
+        }
+
+        Ok(format!(
+            "{}/{}",
+            self.collection_url(collection)?,
+            document_id
         ))
     }
 
     /// Reads one document on behalf of the authenticated Firebase user.
-    /// The token is forwarded only to Google's Firestore API.
     pub async fn get_document_optional(
         &self,
         firebase_id_token: &str,
@@ -81,7 +90,10 @@ impl FirestoreRestClient {
     ) -> Result<Option<Value>, FirestoreError> {
         match self.get_document(firebase_id_token, collection, document_id).await {
             Ok(document) => Ok(Some(document)),
-            Err(FirestoreError::Http { status: StatusCode::NOT_FOUND, .. }) => Ok(None),
+            Err(FirestoreError::Http {
+                status: StatusCode::NOT_FOUND,
+                ..
+            }) => Ok(None),
             Err(error) => Err(error),
         }
     }
@@ -101,19 +113,101 @@ impl FirestoreRestClient {
             .await
             .map_err(FirestoreError::Request)?;
 
+        decode_json_response(response).await
+    }
+
+    /// Creates a document with a caller-supplied ID.
+    ///
+    /// The payload must use Firestore REST's document representation
+    /// (for example, { "fields": { "title": { "stringValue": "..." } } }).
+    /// Authorization is enforced by Firestore Security Rules using the
+    /// forwarded end-user ID token.
+    pub async fn create_document(
+        &self,
+        firebase_id_token: &str,
+        collection: &str,
+        document_id: &str,
+        document: &Value,
+    ) -> Result<Value, FirestoreError> {
+        let mut url = Url::parse(&self.collection_url(collection)?)
+            .map_err(|_| FirestoreError::InvalidPath)?;
+        if !valid_path_segment(document_id) {
+            return Err(FirestoreError::InvalidPath);
+        }
+        url.query_pairs_mut().append_pair("documentId", document_id);
+
+        let response = self
+            .client
+            .post(url)
+            .bearer_auth(firebase_id_token)
+            .json(document)
+            .send()
+            .await
+            .map_err(FirestoreError::Request)?;
+
+        decode_json_response(response).await
+    }
+
+    /// Replaces a document's fields using PATCH without an update mask.
+    /// Callers must provide the complete desired Firestore document body.
+    /// Firestore Security Rules still evaluate the resulting write.
+    pub async fn replace_document(
+        &self,
+        firebase_id_token: &str,
+        collection: &str,
+        document_id: &str,
+        document: &Value,
+    ) -> Result<Value, FirestoreError> {
+        let url = self.document_url(collection, document_id)?;
+        let response = self
+            .client
+            .patch(url)
+            .bearer_auth(firebase_id_token)
+            .json(document)
+            .send()
+            .await
+            .map_err(FirestoreError::Request)?;
+
+        decode_json_response(response).await
+    }
+
+    pub async fn delete_document(
+        &self,
+        firebase_id_token: &str,
+        collection: &str,
+        document_id: &str,
+    ) -> Result<(), FirestoreError> {
+        let url = self.document_url(collection, document_id)?;
+        let response = self
+            .client
+            .delete(url)
+            .bearer_auth(firebase_id_token)
+            .send()
+            .await
+            .map_err(FirestoreError::Request)?;
+
         let status = response.status();
-        if !status.is_success() {
-            let body = response.text().await.unwrap_or_default();
-            return Err(FirestoreError::Http { status, body });
+        if status.is_success() {
+            return Ok(());
         }
 
-        response
-            .json::<Value>()
-            .await
-            .map_err(FirestoreError::Request)
+        let body = response.text().await.unwrap_or_default();
+        Err(FirestoreError::Http { status, body })
     }
 }
 
+async fn decode_json_response(response: reqwest::Response) -> Result<Value, FirestoreError> {
+    let status = response.status();
+    if !status.is_success() {
+        let body = response.text().await.unwrap_or_default();
+        return Err(FirestoreError::Http { status, body });
+    }
+
+    response
+        .json::<Value>()
+        .await
+        .map_err(FirestoreError::Request)
+}
 
 /// Interpret the Firestore REST representation of users/{uid}.
 /// Only the exact "banned" status blocks the account, matching the supplied rules.
@@ -237,5 +331,13 @@ mod tests {
             url,
             "https://firestore.googleapis.com/v1/projects/musicddjason/databases/(default)/documents/playlists/user123"
         );
+    }
+
+    #[test]
+    fn rejects_invalid_collection_or_document_ids_for_all_write_routes() {
+        let client =
+            FirestoreRestClient::new("musicddjason".to_string()).expect("valid project id");
+        assert!(client.collection_url("../users").is_err());
+        assert!(client.document_url("playlists", "user/other").is_err());
     }
 }
