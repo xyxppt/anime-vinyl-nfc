@@ -463,6 +463,24 @@ async fn create_branch(
     Ok((StatusCode::CREATED, Json(saved)))
 }
 
+async fn create_favorite(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(mut fields): Json<Map<String, Value>>,
+) -> Result<(StatusCode, Json<Value>), Response> {
+    if fields.len() > 40 {
+        return Err((StatusCode::BAD_REQUEST, "Too many favorite fields").into_response());
+    }
+    let token = bearer_token(&headers).map_err(IntoResponse::into_response)?;
+    let claims = state.token_verifier.verify(token).await.map_err(IntoResponse::into_response)?;
+    // The owner UID always comes from the verified token, never from client input.
+    fields.insert("uid".to_string(), Value::String(claims.sub.clone()));
+    let data = Value::Object(fields);
+    let id = new_document_id();
+    let saved = create_poster_document(&state, token, &claims, "favorites", &id, data).await?;
+    Ok((StatusCode::CREATED, Json(saved)))
+}
+
 async fn create_stock_report(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -504,7 +522,7 @@ async fn patch_poster_document(
     headers: HeaderMap,
     Json(payload): Json<PosterDocumentPatch>,
 ) -> Result<Json<Value>, Response> {
-    if !["movies", "bonuses", "stock_reports", "cinemas", "branches"].contains(&collection.as_str())
+    if !["movies", "bonuses", "stock_reports", "cinemas", "branches", "favorites"].contains(&collection.as_str())
         || payload.fields.is_empty()
     {
         return Err((StatusCode::BAD_REQUEST, "Invalid poster update").into_response());
@@ -541,7 +559,7 @@ async fn delete_poster_document(
     Path((collection, id)): Path<(String, String)>,
     headers: HeaderMap,
 ) -> Result<StatusCode, Response> {
-    if !["movies", "bonuses", "stock_reports", "cinemas", "branches"].contains(&collection.as_str()) {
+    if !["movies", "bonuses", "stock_reports", "cinemas", "branches", "favorites"].contains(&collection.as_str()) {
         return Err((StatusCode::NOT_FOUND, "Unknown poster collection").into_response());
     }
     let token = bearer_token(&headers).map_err(IntoResponse::into_response)?;
@@ -1067,6 +1085,7 @@ async fn main() -> anyhow::Result<()> {
         .route("/api/v1/poster/{collection}", get(list_poster_collection))
         .route("/api/v1/poster/me/{collection}", get(list_my_poster_submissions))
         .route("/api/v1/poster/favorites/me", get(list_my_favorites))
+        .route("/api/v1/poster/favorites", post(create_favorite))
         .route("/api/v1/poster/movies", post(create_movie))
         .route("/api/v1/poster/bonuses", post(create_bonus))
         .route("/api/v1/poster/stock-reports", post(create_stock_report))
