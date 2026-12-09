@@ -1,0 +1,43 @@
+name: Anime Vinyl Frontend JavaScript
+
+on:
+  push:
+    branches:
+      - develop/rust-backend-v2
+    paths:
+      - "api-client.js"
+      - "app.js"
+      - "poster.js"
+      - ".github/workflows/frontend-check.yml"
+  pull_request:
+    paths:
+      - "api-client.js"
+      - "app.js"
+      - "poster.js"
+      - ".github/workflows/frontend-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  syntax:
+    name: Check browser JavaScript syntax
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Check API adapter syntax
+        run: node --check api-client.js
+
+      - name: Check player application syntax
+        run: node --check app.js
+
+      - name: Check poster module syntax
+        run: node --check poster.js
