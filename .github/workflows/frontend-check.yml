@@ -36,6 +36,9 @@ jobs:
       - name: Check API adapter syntax
         run: node --check api-client.js
 
+      - name: Test API adapter behavior
+        run: node --test tests/api-client.test.cjs
+
       - name: Check player application syntax
         run: node --check app.js
 
