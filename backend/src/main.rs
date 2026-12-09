@@ -556,6 +556,34 @@ async fn patch_poster_document(
     Ok(Json(firestore_document_with_id(&saved)))
 }
 
+async fn query_equal_all_pages(
+    firestore: &FirestoreRestClient,
+    token: &str,
+    collection: &str,
+    field: &str,
+    value: &str,
+) -> Result<Vec<Value>, FirestoreError> {
+    let mut all = Vec::new();
+    let mut cursor: Option<String> = None;
+    loop {
+        let page = firestore.query_collection_equal_page(
+            token, collection, field, value, 500, cursor.as_deref()
+        ).await?;
+        if page.is_empty() { break; }
+        let last_id = page.last()
+            .and_then(|doc| doc.get("name"))
+            .and_then(Value::as_str)
+            .and_then(|name| name.rsplit('/').next())
+            .map(str::to_string);
+        let page_len = page.len();
+        all.extend(page);
+        if page_len < 500 { break; }
+        let Some(next_cursor) = last_id else { break; };
+        cursor = Some(next_cursor);
+    }
+    Ok(all)
+}
+
 async fn delete_poster_document(
     State(state): State<AppState>,
     Path((collection, id)): Path<(String, String)>,
@@ -582,15 +610,15 @@ async fn delete_poster_document(
     // Match the original poster.js behavior: attempt related deletes first,
     // but keep going when the caller lacks permission for someone else's record.
     if collection == "movies" {
-        let related_bonuses = firestore.query_collection_equal(
-            token, "bonuses", "movieId", &id, 1000
+        let related_bonuses = query_equal_all_pages(
+            firestore, token, "bonuses", "movieId", &id
         ).await.map_err(firestore_error_response)?;
         for bonus_doc in related_bonuses {
             let bonus_id = bonus_doc.get("name").and_then(Value::as_str)
                 .and_then(|name| name.rsplit('/').next()).unwrap_or_default();
             if bonus_id.is_empty() { continue; }
-            let related_reports = firestore.query_collection_equal(
-                token, "stock_reports", "bonusId", bonus_id, 1000
+            let related_reports = query_equal_all_pages(
+                firestore, token, "stock_reports", "bonusId", bonus_id
             ).await.map_err(firestore_error_response)?;
             for report_doc in related_reports {
                 let report_id = report_doc.get("name").and_then(Value::as_str)
@@ -602,8 +630,8 @@ async fn delete_poster_document(
             let _ = firestore.delete_document(token, "bonuses", bonus_id).await;
         }
     } else if collection == "bonuses" {
-        let related_reports = firestore.query_collection_equal(
-            token, "stock_reports", "bonusId", &id, 1000
+        let related_reports = query_equal_all_pages(
+            firestore, token, "stock_reports", "bonusId", &id
         ).await.map_err(firestore_error_response)?;
         for report_doc in related_reports {
             let report_id = report_doc.get("name").and_then(Value::as_str)
