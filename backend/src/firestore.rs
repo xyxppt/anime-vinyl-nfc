@@ -144,6 +144,28 @@ impl FirestoreRestClient {
         descending: bool,
         limit: usize,
     ) -> Result<Vec<Value>, FirestoreError> {
+        self.query_collection_with_optional_token(None, collection, order_by, descending, limit).await
+    }
+
+    pub async fn query_collection(
+        &self,
+        firebase_id_token: &str,
+        collection: &str,
+        order_by: &str,
+        descending: bool,
+        limit: usize,
+    ) -> Result<Vec<Value>, FirestoreError> {
+        self.query_collection_with_optional_token(Some(firebase_id_token), collection, order_by, descending, limit).await
+    }
+
+    async fn query_collection_with_optional_token(
+        &self,
+        firebase_id_token: Option<&str>,
+        collection: &str,
+        order_by: &str,
+        descending: bool,
+        limit: usize,
+    ) -> Result<Vec<Value>, FirestoreError> {
         if !valid_path_segment(collection) || !valid_field_path(order_by) || !(1..=100).contains(&limit) {
             return Err(FirestoreError::InvalidPath);
         }
@@ -159,8 +181,11 @@ impl FirestoreRestClient {
                 "limit": limit
             }
         });
-        let response = self.client.post(url).json(&body).send().await
-            .map_err(FirestoreError::Request)?;
+        let mut request = self.client.post(url).json(&body);
+        if let Some(token) = firebase_id_token {
+            request = request.bearer_auth(token);
+        }
+        let response = request.send().await.map_err(FirestoreError::Request)?;
         let result = decode_json_response(response).await?;
         let rows = result.as_array().ok_or(FirestoreError::InvalidPath)?;
         Ok(rows.iter().filter_map(|row| row.get("document").cloned()).collect())
