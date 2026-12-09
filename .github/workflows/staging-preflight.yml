@@ -1,0 +1,68 @@
+name: Anime Vinyl Staging Preflight
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: anime-vinyl-staging-preflight
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    name: Validate staging configuration and backend
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout development branch
+        uses: actions/checkout@v4
+        with:
+          ref: develop/rust-backend-v2
+
+      - name: Validate staging secrets without printing values
+        env:
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          ADMIN_UIDS: ${{ secrets.ADMIN_UIDS }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "${FIREBASE_PROJECT_ID}" ]; then
+            echo "::error::FIREBASE_PROJECT_ID is missing."
+            exit 1
+          fi
+          if [ "${FIREBASE_PROJECT_ID}" != "anime-vinyl-staging" ]; then
+            echo "::error::FIREBASE_PROJECT_ID must target the isolated staging project."
+            exit 1
+          fi
+          if [ -z "${ADMIN_UIDS}" ]; then
+            echo "::error::ADMIN_UIDS is missing."
+            exit 1
+          fi
+          echo "Staging project ID and admin allowlist are present."
+          echo "Secret values are intentionally not printed."
+
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: backend
+
+      - name: Check formatting
+        working-directory: backend
+        run: cargo fmt --all -- --check
+
+      - name: Compile backend
+        working-directory: backend
+        run: cargo check
+
+      - name: Run backend unit tests
+        working-directory: backend
+        run: cargo test
+
+      - name: Confirm no cloud deployment was performed
+        run: echo "Preflight only: no Firebase data was read or written, and no cloud service was created."
