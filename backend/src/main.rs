@@ -415,6 +415,46 @@ async fn put_explore(
     Ok(Json(decode_document_fields(&saved)))
 }
 
+async fn increment_explore_view(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<Json<Value>, Response> {
+    if !valid_share_id(&id) {
+        return Err((StatusCode::BAD_REQUEST, "Invalid playlist ID").into_response());
+    }
+    let firestore = state.firestore.as_ref().ok_or_else(|| {
+        (StatusCode::SERVICE_UNAVAILABLE, "Firestore is not configured").into_response()
+    })?;
+    let existing = firestore.get_document_public("explore_playlists", &id).await
+        .map_err(firestore_error_response)?
+        .ok_or_else(|| (StatusCode::NOT_FOUND, "Public playlist not found").into_response())?;
+    let mut updated = decode_document_fields(&existing);
+    let old_views = updated.get("views").and_then(Value::as_i64).unwrap_or(0);
+    let next_views = old_views.checked_add(1)
+        .ok_or_else(|| (StatusCode::CONFLICT, "View counter limit reached").into_response())?;
+    updated.as_object_mut().expect("decoded document object")
+        .insert("views".to_string(), Value::Number(next_views.into()));
+
+    let empty_features = HashMap::new();
+    let context = PolicyContext::from_verified_claims(None, &[], false, &empty_features);
+    if !authorize(
+        "explore_playlists",
+        &id,
+        Operation::Update,
+        Some(&decode_document_fields(&existing)),
+        Some(&updated),
+        &context,
+    ) {
+        return Err((StatusCode::FORBIDDEN, "View update is not permitted").into_response());
+    }
+
+    let mut fields = Map::new();
+    fields.insert("views".to_string(), Value::Number(next_views.into()));
+    let saved = firestore.patch_document_fields_public("explore_playlists", &id, &fields).await
+        .map_err(firestore_error_response)?;
+    Ok(Json(decode_document_fields(&saved)))
+}
+
 async fn delete_explore(
     State(state): State<AppState>,
     Path(id): Path<String>,
@@ -596,6 +636,7 @@ async fn main() -> anyhow::Result<()> {
         .route("/api/v1/shared/{id}", get(get_shared).put(put_shared).delete(delete_shared))
         .route("/api/v1/explore", get(list_explore))
         .route("/api/v1/explore/{id}", get(get_explore).put(put_explore).delete(delete_explore))
+        .route("/api/v1/explore/{id}/view", post(increment_explore_view))
         .route("/api/v1/reports", post(create_report))
         .with_state(state)
         .layer(DefaultBodyLimit::max(2 * 1024 * 1024))
