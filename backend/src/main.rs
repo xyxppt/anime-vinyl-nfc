@@ -180,6 +180,104 @@ async fn patch_my_playlists(
 
 
 #[derive(Deserialize)]
+struct PosterListQuery {
+    limit: Option<usize>,
+}
+
+fn firestore_document_with_id(document: &Value) -> Value {
+    let mut item = decode_document_fields(document);
+    if let Some(object) = item.as_object_mut() {
+        if let Some(name) = document.get("name").and_then(Value::as_str) {
+            if let Some(id) = name.rsplit('/').next() {
+                object.insert("id".to_string(), Value::String(id.to_string()));
+            }
+        }
+    }
+    item
+}
+
+fn poster_collection_default_limit(collection: &str) -> Option<usize> {
+    match collection {
+        "movies" => Some(300),
+        "bonuses" => Some(500),
+        "cinemas" => Some(200),
+        "branches" => Some(800),
+        "stock_reports" => Some(800),
+        _ => None,
+    }
+}
+
+async fn list_poster_collection(
+    State(state): State<AppState>,
+    Path(collection): Path<String>,
+    Query(query): Query<PosterListQuery>,
+) -> Result<Json<Vec<Value>>, Response> {
+    let default_limit = poster_collection_default_limit(&collection)
+        .ok_or_else(|| (StatusCode::NOT_FOUND, "Unknown poster collection").into_response())?;
+    let limit = query.limit.unwrap_or(default_limit);
+    if !(1..=1000).contains(&limit) {
+        return Err((StatusCode::BAD_REQUEST, "limit must be between 1 and 1000").into_response());
+    }
+    let firestore = state.firestore.as_ref().ok_or_else(|| {
+        (StatusCode::SERVICE_UNAVAILABLE, "Firestore is not configured").into_response()
+    })?;
+    let documents = firestore.query_collection_public(
+        &collection, "__name__", false, limit
+    ).await.map_err(firestore_error_response)?;
+    Ok(Json(documents.iter().map(firestore_document_with_id).collect()))
+}
+
+async fn list_my_poster_submissions(
+    State(state): State<AppState>,
+    Path(collection): Path<String>,
+    headers: HeaderMap,
+    Query(query): Query<PosterListQuery>,
+) -> Result<Json<Vec<Value>>, Response> {
+    let field = match collection.as_str() {
+        "movies" | "bonuses" => "createdBy",
+        "stock_reports" => "reporterUid",
+        _ => return Err((StatusCode::NOT_FOUND, "Unknown submission collection").into_response()),
+    };
+    let token = bearer_token(&headers).map_err(IntoResponse::into_response)?;
+    let claims = state.token_verifier.verify(token).await.map_err(IntoResponse::into_response)?;
+    let limit = query.limit.unwrap_or(match collection.as_str() {
+        "movies" => 100,
+        "bonuses" | "stock_reports" => 200,
+        _ => 100,
+    });
+    if !(1..=300).contains(&limit) {
+        return Err((StatusCode::BAD_REQUEST, "limit must be between 1 and 300").into_response());
+    }
+    let firestore = state.firestore.as_ref().ok_or_else(|| {
+        (StatusCode::SERVICE_UNAVAILABLE, "Firestore is not configured").into_response()
+    })?;
+    let documents = firestore.query_collection_equal(
+        token, &collection, field, &claims.sub, limit
+    ).await.map_err(firestore_error_response)?;
+    Ok(Json(documents.iter().map(firestore_document_with_id).collect()))
+}
+
+async fn list_my_favorites(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(query): Query<PosterListQuery>,
+) -> Result<Json<Vec<Value>>, Response> {
+    let token = bearer_token(&headers).map_err(IntoResponse::into_response)?;
+    let claims = state.token_verifier.verify(token).await.map_err(IntoResponse::into_response)?;
+    let limit = query.limit.unwrap_or(300);
+    if !(1..=300).contains(&limit) {
+        return Err((StatusCode::BAD_REQUEST, "limit must be between 1 and 300").into_response());
+    }
+    let firestore = state.firestore.as_ref().ok_or_else(|| {
+        (StatusCode::SERVICE_UNAVAILABLE, "Firestore is not configured").into_response()
+    })?;
+    let documents = firestore.query_collection_equal(
+        token, "favorites", "uid", &claims.sub, limit
+    ).await.map_err(firestore_error_response)?;
+    Ok(Json(documents.iter().map(firestore_document_with_id).collect()))
+}
+
+#[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SharedWrite {
     n: Value,
@@ -679,6 +777,9 @@ async fn main() -> anyhow::Result<()> {
         .route("/api/v1/explore/{id}", get(get_explore).put(put_explore).delete(delete_explore))
         .route("/api/v1/explore/{id}/view", post(increment_explore_view))
         .route("/api/v1/reports", get(list_reports).post(create_report))
+        .route("/api/v1/poster/{collection}", get(list_poster_collection))
+        .route("/api/v1/poster/me/{collection}", get(list_my_poster_submissions))
+        .route("/api/v1/poster/favorites/me", get(list_my_favorites))
         .with_state(state)
         .layer(DefaultBodyLimit::max(2 * 1024 * 1024))
         .layer(cors)
