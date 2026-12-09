@@ -407,6 +407,46 @@ impl FirestoreRestClient {
         decode_json_response(response).await
     }
 
+    /// Atomically increments an integer field using a public Firestore commit.
+    /// Firestore Security Rules evaluate the resulting document on the write.
+    pub async fn increment_integer_field_public(
+        &self,
+        collection: &str,
+        document_id: &str,
+        field: &str,
+        amount: i64,
+    ) -> Result<(), FirestoreError> {
+        if !valid_field_path(field) || amount <= 0 {
+            return Err(FirestoreError::InvalidPath);
+        }
+        let document_name = format!(
+            "projects/{}/databases/(default)/documents/{}/{}",
+            self.project_id, collection, document_id
+        );
+        if !valid_path_segment(collection) || !valid_path_segment(document_id) {
+            return Err(FirestoreError::InvalidPath);
+        }
+        let url = format!(
+            "{FIRESTORE_API_BASE}/projects/{}/databases/(default)/documents:commit",
+            self.project_id
+        );
+        let body = serde_json::json!({
+            "writes": [{
+                "transform": {
+                    "document": document_name,
+                    "fieldTransforms": [{
+                        "fieldPath": field,
+                        "increment": { "integerValue": amount.to_string() }
+                    }]
+                }
+            }]
+        });
+        let response = self.client.post(url).json(&body).send().await
+            .map_err(FirestoreError::Request)?;
+        decode_json_response(response).await?;
+        Ok(())
+    }
+
     pub async fn delete_document(
         &self,
         firebase_id_token: &str,
