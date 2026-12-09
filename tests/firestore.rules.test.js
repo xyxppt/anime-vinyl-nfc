@@ -220,4 +220,109 @@ describe('Anime Vinyl Firestore Security Rules', function () {
       await assertSucceeds(updateDoc(doc(admin(), 'users/user-a'), { status: 'active' }));
     });
   });
+
+  describe('additional permission edge cases', function () {
+    it('allows public config reads but restricts writes to admin', async function () {
+      await seed((db) => setDoc(doc(db, 'config/features'), { sync: { enabled: true } }));
+      await assertSucceeds(getDoc(doc(anonymous(), 'config/features')));
+      await assertFails(setDoc(doc(user('user-a'), 'config/other'), { value: true }));
+      await assertSucceeds(setDoc(doc(admin(), 'config/other'), { value: true }));
+    });
+
+    it('allows a share owner to update and delete their own share', async function () {
+      await seed((db) => setDoc(doc(db, 'shared/share-1'), { owner: 'user-a', title: 'Before' }));
+      await assertSucceeds(updateDoc(doc(user('user-a'), 'shared/share-1'), { title: 'After' }));
+      await assertSucceeds(deleteDoc(doc(user('user-a'), 'shared/share-1')));
+    });
+
+    it('blocks owner share creation when the share feature is disabled', async function () {
+      await seed((db) => setDoc(doc(db, 'config/features'), { share: { enabled: false } }));
+      await assertFails(setDoc(doc(user('user-a'), 'shared/share-1'), { owner: 'user-a' }));
+    });
+
+    it('allows an admin to update an explore playlist regardless of ownership', async function () {
+      await seed((db) => setDoc(doc(db, 'explore_playlists/list-1'), {
+        ownerUid: 'user-a', name: 'Before', songs: []
+      }));
+      await assertSucceeds(updateDoc(doc(admin(), 'explore_playlists/list-1'), { name: 'Admin edit' }));
+    });
+
+    it('blocks owner explore updates when the explore feature is disabled', async function () {
+      await seed(async (db) => {
+        await setDoc(doc(db, 'explore_playlists/list-1'), { ownerUid: 'user-a', name: 'Before', songs: [] });
+        await setDoc(doc(db, 'config/features'), { explore: { enabled: false } });
+      });
+      await assertFails(updateDoc(doc(user('user-a'), 'explore_playlists/list-1'), { name: 'After' }));
+    });
+
+    it('rejects explore view increments larger than one', async function () {
+      await seed((db) => setDoc(doc(db, 'explore_playlists/list-1'), {
+        ownerUid: 'user-a', views: 4, name: 'Public'
+      }));
+      await assertFails(updateDoc(doc(anonymous(), 'explore_playlists/list-1'), { views: 6 }));
+    });
+
+    it('rejects reports containing fields outside the allowlist', async function () {
+      await assertFails(setDoc(doc(user('user-a'), 'reports/report-1'), {
+        target: 'share-1', name: 'A playlist', reason: 'Incorrect information',
+        reporter: 'user-a', at: 123, extra: 'not allowed'
+      }));
+    });
+
+    it('rejects report creation by a banned user', async function () {
+      await seedBanned('user-a');
+      await assertFails(setDoc(doc(user('user-a'), 'reports/report-1'), {
+        target: 'share-1', name: 'A playlist', reason: 'Incorrect information',
+        reporter: 'user-a', at: 123
+      }));
+    });
+
+    it('allows a movie creator to edit fields while preserving creator and status', async function () {
+      await seed((db) => setDoc(doc(db, 'movies/movie-1'), {
+        title: 'Before', createdBy: 'user-a', status: 'pending'
+      }));
+      await assertSucceeds(updateDoc(doc(user('user-a'), 'movies/movie-1'), { title: 'After' }));
+    });
+
+    it('blocks movie creation when the poster feature is disabled', async function () {
+      await seed((db) => setDoc(doc(db, 'config/features'), { poster: { enabled: false } }));
+      await assertFails(setDoc(doc(user('user-a'), 'movies/movie-1'), {
+        title: 'Example Movie', createdBy: 'user-a', status: 'pending'
+      }));
+    });
+
+    it('allows a bonus creator to edit fields while preserving creator and status', async function () {
+      await seed((db) => setDoc(doc(db, 'bonuses/bonus-1'), {
+        title: 'Before', createdBy: 'user-a', status: 'published'
+      }));
+      await assertSucceeds(updateDoc(doc(user('user-a'), 'bonuses/bonus-1'), { title: 'After' }));
+    });
+
+    it('allows a stock report owner to delete their report even if banned', async function () {
+      await seed(async (db) => {
+        await setDoc(doc(db, 'stock_reports/report-1'), { status: 'approved', reporterUid: 'user-a' });
+        await setDoc(doc(db, 'users/user-a'), { status: 'banned' });
+      });
+      await assertSucceeds(deleteDoc(doc(user('user-a'), 'stock_reports/report-1')));
+    });
+
+    it('allows a favorite owner to update and delete their favorite', async function () {
+      await seed((db) => setDoc(doc(db, 'favorites/fav-a'), { uid: 'user-a', label: 'Before' }));
+      await assertSucceeds(updateDoc(doc(user('user-a'), 'favorites/fav-a'), { label: 'After' }));
+      await assertSucceeds(deleteDoc(doc(user('user-a'), 'favorites/fav-a')));
+    });
+
+    it('preserves the existing-UID-only authorization behavior for favorite updates', async function () {
+      await seed((db) => setDoc(doc(db, 'favorites/fav-a'), { uid: 'user-a', label: 'Before' }));
+      await assertSucceeds(updateDoc(doc(user('user-a'), 'favorites/fav-a'), { uid: 'user-b' }));
+    });
+
+    it('allows users to read their own profile but not create or delete profile documents', async function () {
+      await seed((db) => setDoc(doc(db, 'users/user-a'), { status: 'active' }));
+      await assertSucceeds(getDoc(doc(user('user-a'), 'users/user-a')));
+      await assertFails(setDoc(doc(user('user-a'), 'users/new-user'), { status: 'active' }));
+      await assertFails(deleteDoc(doc(user('user-a'), 'users/user-a')));
+    });
+  });
+
 });
