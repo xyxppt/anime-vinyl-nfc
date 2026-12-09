@@ -1,0 +1,30 @@
+name: Anime Vinyl Backend Container
+
+on:
+  push:
+    branches:
+      - develop/rust-backend-v2
+    paths:
+      - "backend/**"
+      - ".dockerignore"
+      - ".github/workflows/backend-container.yml"
+  pull_request:
+    paths:
+      - "backend/**"
+      - ".dockerignore"
+      - ".github/workflows/backend-container.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build backend container image
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build container image
+        run: docker build --file backend/Dockerfile --tag anime-vinyl-api:test .
