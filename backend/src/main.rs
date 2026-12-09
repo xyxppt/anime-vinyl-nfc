@@ -1050,10 +1050,8 @@ async fn create_report(
     Ok(Json(serde_json::json!({ "id": id, "report": decode_document_fields(&saved) })))
 }
 
-fn configured_allowed_origins() -> anyhow::Result<Vec<HeaderValue>> {
-    let configured = env::var("CORS_ALLOWED_ORIGINS")
-        .unwrap_or_else(|_| "https://xyxppt.github.io".to_string());
-
+fn parse_allowed_origins(configured: Option<&str>) -> anyhow::Result<Vec<HeaderValue>> {
+    let configured = configured.unwrap_or("https://xyxppt.github.io");
     let origins = configured
         .split(',')
         .map(str::trim)
@@ -1068,25 +1066,35 @@ fn configured_allowed_origins() -> anyhow::Result<Vec<HeaderValue>> {
     Ok(origins)
 }
 
+fn configured_allowed_origins() -> anyhow::Result<Vec<HeaderValue>> {
+    parse_allowed_origins(env::var("CORS_ALLOWED_ORIGINS").ok().as_deref())
+}
+
 #[cfg(test)]
 mod cors_config_tests {
     use super::*;
 
     #[test]
-    fn default_origin_is_production_github_pages() {
-        // The default is kept explicit in the configuration parser below.
-        let default = "https://xyxppt.github.io";
-        assert!(HeaderValue::try_from(default).is_ok());
+    fn defaults_to_production_github_pages_origin() {
+        let origins = parse_allowed_origins(None).unwrap();
+        assert_eq!(origins.len(), 1);
+        assert_eq!(origins[0], "https://xyxppt.github.io");
     }
 
     #[test]
-    fn accepts_multiple_exact_origins() {
-        let values = ["https://xyxppt.github.io", "http://localhost:3000"];
-        let parsed = values
-            .iter()
-            .map(|value| HeaderValue::try_from(*value).unwrap())
-            .collect::<Vec<_>>();
-        assert_eq!(parsed.len(), 2);
+    fn accepts_multiple_explicit_origins() {
+        let origins = parse_allowed_origins(Some(
+            "https://xyxppt.github.io, http://localhost:3000",
+        ))
+        .unwrap();
+        assert_eq!(origins.len(), 2);
+        assert_eq!(origins[0], "https://xyxppt.github.io");
+        assert_eq!(origins[1], "http://localhost:3000");
+    }
+
+    #[test]
+    fn rejects_an_empty_origin_list() {
+        assert!(parse_allowed_origins(Some(" , ")).is_err());
     }
 }
 
