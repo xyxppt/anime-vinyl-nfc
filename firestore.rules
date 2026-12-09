@@ -1,6 +1,6 @@
-// Emulator test fixture reconstructed from the Firestore Security Rules
-// previously supplied for this project. It is NOT a deployment instruction.
-// Verify parity against the Firebase Console rules before any production change.
+// Firestore Security Rules test mirror for the Anime Vinyl Emulator suite.
+// Based on the rules supplied by the project owner; test-only, not a deployment instruction.
+// Production Firebase rules remain unchanged.
 rules_version = '2';
 
 service cloud.firestore {
@@ -9,7 +9,7 @@ service cloud.firestore {
       return request.auth != null;
     }
     function isAdmin() {
-      return signedIn() && request.auth.uid == 'CHcuRjAB6eWdmIiV9QGH209mSa93';
+      return signedIn() && request.auth.uid in ['CHcuRjAB6eWdmIiV9QGH209mSa93'];
     }
     function isBanned() {
       return signedIn()
@@ -17,9 +17,8 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'banned';
     }
     function featureOn(key) {
-      return !exists(/databases/$(database)/documents/config/features)
-        || !('enabled' in get(/databases/$(database)/documents/config/features).data.get(key, {}))
-        || get(/databases/$(database)/documents/config/features).data.get(key, {}).enabled != false;
+      let p = /databases/$(database)/documents/config/features;
+      return !exists(p) || get(p).data.get(key, {}).get('enabled', true) != false;
     }
     function validExplore(d) {
       return (!('name' in d) || (d.name is string && d.name.size() <= 200))
