@@ -182,6 +182,7 @@ async fn patch_my_playlists(
 #[derive(Deserialize)]
 struct PosterListQuery {
     limit: Option<usize>,
+    start_after: Option<String>,
 }
 
 fn firestore_document_with_id(document: &Value) -> Value {
@@ -221,8 +222,8 @@ async fn list_poster_collection(
     let firestore = state.firestore.as_ref().ok_or_else(|| {
         (StatusCode::SERVICE_UNAVAILABLE, "Firestore is not configured").into_response()
     })?;
-    let documents = firestore.query_collection_public(
-        &collection, "__name__", false, limit
+    let documents = firestore.query_collection_public_page(
+        &collection, limit, query.start_after.as_deref()
     ).await.map_err(firestore_error_response)?;
     Ok(Json(documents.iter().map(firestore_document_with_id).collect()))
 }
@@ -251,8 +252,8 @@ async fn list_my_poster_submissions(
     let firestore = state.firestore.as_ref().ok_or_else(|| {
         (StatusCode::SERVICE_UNAVAILABLE, "Firestore is not configured").into_response()
     })?;
-    let documents = firestore.query_collection_equal(
-        token, &collection, field, &claims.sub, limit
+    let documents = firestore.query_collection_equal_page(
+        token, &collection, field, &claims.sub, limit, query.start_after.as_deref()
     ).await.map_err(firestore_error_response)?;
     Ok(Json(documents.iter().map(firestore_document_with_id).collect()))
 }
@@ -271,8 +272,8 @@ async fn list_my_favorites(
     let firestore = state.firestore.as_ref().ok_or_else(|| {
         (StatusCode::SERVICE_UNAVAILABLE, "Firestore is not configured").into_response()
     })?;
-    let documents = firestore.query_collection_equal(
-        token, "favorites", "uid", &claims.sub, limit
+    let documents = firestore.query_collection_equal_page(
+        token, "favorites", "uid", &claims.sub, limit, query.start_after.as_deref()
     ).await.map_err(firestore_error_response)?;
     Ok(Json(documents.iter().map(firestore_document_with_id).collect()))
 }
