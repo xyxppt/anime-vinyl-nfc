@@ -13,7 +13,7 @@ use axum::{
 };
 use firestore::{
     FirestoreError, FirestoreRestClient, decode_document_field, decode_document_fields,
-    parse_feature_flags, user_is_banned,
+    encode_firestore_value, parse_feature_flags, user_is_banned,
 };
 use policy::{Operation, PolicyContext, authorize};
 use serde::{Deserialize, Serialize};
@@ -441,8 +441,15 @@ async fn create_report(
     let id = format!("r{}", SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_nanos());
     let fields = incoming.as_object().expect("object payload").iter()
         .map(|(k, v)| (k.clone(), v.clone())).collect::<Map<String, Value>>();
-    let saved = firestore.merge_document_fields(token, "reports", &id, &fields).await
-        .map_err(firestore_error_response)?;
+    let encoded_fields = fields.iter()
+        .map(|(key, value)| (key.clone(), encode_firestore_value(value)))
+        .collect::<Map<String, Value>>();
+    let saved = firestore.create_document(
+        token,
+        "reports",
+        &id,
+        &serde_json::json!({ "fields": encoded_fields }),
+    ).await.map_err(firestore_error_response)?;
     Ok(Json(serde_json::json!({ "id": id, "report": decode_document_fields(&saved) })))
 }
 
