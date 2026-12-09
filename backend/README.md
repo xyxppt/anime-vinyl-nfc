@@ -87,6 +87,36 @@ Example request body:
 
 The update mask prevents a playlist-only update from replacing `history`, and vice versa.
 
+## Docker
+
+The repository-root Docker build uses the checked-in `backend/Dockerfile`. Run these commands from the repository root:
+
+```sh
+docker build -f backend/Dockerfile -t anime-vinyl-api:local .
+```
+
+Create a local environment file from the example and fill in your own Firebase project settings. Keep the real `.env` file private and do not commit it:
+
+```sh
+cp backend/.env.example backend/.env
+```
+
+Start the container:
+
+```sh
+docker run --rm --name anime-vinyl-api -p 8080:8080 --env-file backend/.env anime-vinyl-api:local
+```
+
+Then check the health endpoint:
+
+```sh
+curl http://localhost:8080/api/v1/health
+```
+
+The container listens on port `8080` by default and runs as a non-root user. Set `PORT` if the hosting platform provides a different port. The minimum Firebase configuration for authenticated API routes is `FIREBASE_PROJECT_ID` and `ADMIN_UIDS`; `RUST_LOG` controls logging verbosity.
+
+This only builds and runs the container locally. The GitHub Actions container workflow verifies that the image can be built; it does not publish the image, create a cloud service, configure secrets, or deploy anything.
+
 ## Deployment
 
-The backend is intended for a separate Cloud Run service, not GitHub Pages. Configure `PORT`, `FIREBASE_PROJECT_ID`, and `ADMIN_UIDS` in the hosting environment. Do not deploy or connect production traffic until authentication, authorization, validation, and integration tests are complete.
+The backend is intended for a separate Cloud Run service, not GitHub Pages. Configure `PORT`, `FIREBASE_PROJECT_ID`, and `ADMIN_UIDS` in the hosting environment using managed secrets where appropriate. Do not deploy or connect production traffic until authentication, authorization, validation, and integration tests are complete. The current container build is a build verification step only; no cloud deployment has been performed.
