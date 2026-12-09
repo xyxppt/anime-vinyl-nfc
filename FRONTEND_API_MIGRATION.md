@@ -21,7 +21,7 @@ The adapter exposes `window.AVApi`:
 - `AVApi.shared.get(id)`, `put(id, data)`, `remove(id)`
 - `AVApi.explore.list(limit)`, `get(id)`, `publish(id, data)`, `remove(id)`, `incrementView(id)`
 - `AVApi.reports.create(data)`, `list(limit)`
-- `AVApi.poster.list(collection, {limit, startAfter})`, `listMine(collection, limit)`, `listFavorites(limit)`
+- `AVApi.poster.list(collection, {limit, startAfter})`, `listMine(collection, {limit, startAfter})`, `listFavorites({limit, startAfter})`
 - Poster create/update/delete methods for favorites, movies, bonuses, stock reports, cinemas, and branches.
 
 Authenticated methods obtain the Firebase ID token from `window.firebaseAuth.auth.currentUser` and send it as a Bearer token. Public reads and the public explore view increment do not require a signed-in user.
