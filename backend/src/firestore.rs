@@ -104,15 +104,34 @@ impl FirestoreRestClient {
         collection: &str,
         document_id: &str,
     ) -> Result<Value, FirestoreError> {
-        let url = self.document_url(collection, document_id)?;
-        let response = self
-            .client
-            .get(url)
-            .bearer_auth(firebase_id_token)
-            .send()
-            .await
-            .map_err(FirestoreError::Request)?;
+        self.get_document_with_optional_token(Some(firebase_id_token), collection, document_id).await
+    }
 
+    /// Reads a document using public Firestore Rules without requiring sign-in.
+    pub async fn get_document_public(
+        &self,
+        collection: &str,
+        document_id: &str,
+    ) -> Result<Option<Value>, FirestoreError> {
+        match self.get_document_with_optional_token(None, collection, document_id).await {
+            Ok(document) => Ok(Some(document)),
+            Err(FirestoreError::Http { status: StatusCode::NOT_FOUND, .. }) => Ok(None),
+            Err(error) => Err(error),
+        }
+    }
+
+    async fn get_document_with_optional_token(
+        &self,
+        firebase_id_token: Option<&str>,
+        collection: &str,
+        document_id: &str,
+    ) -> Result<Value, FirestoreError> {
+        let url = self.document_url(collection, document_id)?;
+        let mut request = self.client.get(url);
+        if let Some(token) = firebase_id_token {
+            request = request.bearer_auth(token);
+        }
+        let response = request.send().await.map_err(FirestoreError::Request)?;
         decode_json_response(response).await
     }
 
@@ -374,6 +393,16 @@ pub fn decode_firestore_value(value: &Value) -> Value {
             .collect());
     }
     Value::Null
+}
+
+pub fn decode_document_fields(document: &Value) -> Value {
+    document
+        .get("fields")
+        .and_then(Value::as_object)
+        .map(|fields| Value::Object(fields.iter().map(|(key, value)| {
+            (key.clone(), decode_firestore_value(value))
+        }).collect()))
+        .unwrap_or_else(|| Value::Object(serde_json::Map::new()))
 }
 
 pub fn decode_document_field(document: Option<&Value>, field: &str) -> Value {
