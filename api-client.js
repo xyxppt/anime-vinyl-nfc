@@ -115,11 +115,17 @@
           limit: options.limit, start_after: options.startAfter
         }));
       },
-      listMine: function (collection, limit) {
-        return authRequest('GET', '/api/v1/poster/me/' + pathId(collection) + queryString({ limit: limit }));
+      listMine: function (collection, options) {
+        options = options || {};
+        return authRequest('GET', '/api/v1/poster/me/' + pathId(collection) + queryString({
+          limit: options.limit, start_after: options.startAfter
+        }));
       },
-      listFavorites: function (limit) {
-        return authRequest('GET', '/api/v1/poster/favorites/me' + queryString({ limit: limit }));
+      listFavorites: function (options) {
+        options = options || {};
+        return authRequest('GET', '/api/v1/poster/favorites/me' + queryString({
+          limit: options.limit, start_after: options.startAfter
+        }));
       },
       createFavorite: function (data) { return authRequest('POST', '/api/v1/poster/favorites', data); },
       updateFavorite: function (id, data) {
