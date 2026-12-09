@@ -36,6 +36,8 @@ Authenticated methods obtain the Firebase ID token from `window.firebaseAuth.aut
 6. Do not change the Firebase Console rules or switch the live site to the Rust API as part of adapter setup.
 7. Before any production cutover, test create/read/update/delete, ownership, banned-user behavior, admin behavior, feature flags, account deletion, cascade deletes, and concurrent writes against a staging Firebase project.
 
-## First migration candidate
+## Current staged integration
 
-The next safe migration step is the read-only health and identity check in a non-production deployment. After that, migrate one read-only collection at a time. Playlist writes, admin operations, and poster cascade deletion should wait until end-to-end tests cover their existing edge cases.
+The poster module now has an opt-in read path for movies, bonuses, cinemas, branches, stock reports, favorites, and the signed-in user's own submissions. It activates only when `AVApi.isConfigured()` is true. Until an API base URL is configured, the original Firebase SDK reads remain in use. Poster writes and deletes still use the original Firestore path, so this is not yet a full poster migration.
+
+The next safe step is to deploy the Rust backend to a non-production environment and verify health, identity, and poster read parity against a staging Firebase project. Only then should poster writes be migrated. Playlist sync and real-time updates, admin operations, and account deletion should wait until their existing edge cases have end-to-end coverage.
