@@ -923,10 +923,15 @@ async fn increment_explore_view(
         return Err((StatusCode::FORBIDDEN, "View update is not permitted").into_response());
     }
 
-    let mut fields = Map::new();
-    fields.insert("views".to_string(), Value::Number(next_views.into()));
-    let saved = firestore.patch_document_fields_public("explore_playlists", &id, &fields).await
-        .map_err(firestore_error_response)?;
+    // Use Firestore's atomic increment transform. Concurrent views are
+    // accumulated instead of overwriting one another with stale read values.
+    firestore.increment_integer_field_public(
+        "explore_playlists", &id, "views", 1
+    ).await.map_err(firestore_error_response)?;
+
+    let saved = firestore.get_document_public("explore_playlists", &id).await
+        .map_err(firestore_error_response)?
+        .ok_or_else(|| (StatusCode::NOT_FOUND, "Public playlist not found").into_response())?;
     Ok(Json(decode_document_fields(&saved)))
 }
 
