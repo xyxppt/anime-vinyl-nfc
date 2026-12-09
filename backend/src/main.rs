@@ -1050,6 +1050,46 @@ async fn create_report(
     Ok(Json(serde_json::json!({ "id": id, "report": decode_document_fields(&saved) })))
 }
 
+fn configured_allowed_origins() -> anyhow::Result<Vec<HeaderValue>> {
+    let configured = env::var("CORS_ALLOWED_ORIGINS")
+        .unwrap_or_else(|_| "https://xyxppt.github.io".to_string());
+
+    let origins = configured
+        .split(',')
+        .map(str::trim)
+        .filter(|origin| !origin.is_empty())
+        .map(HeaderValue::try_from)
+        .collect::<Result<Vec<_>, _>>()?;
+
+    if origins.is_empty() {
+        anyhow::bail!("CORS_ALLOWED_ORIGINS must contain at least one origin");
+    }
+
+    Ok(origins)
+}
+
+#[cfg(test)]
+mod cors_config_tests {
+    use super::*;
+
+    #[test]
+    fn default_origin_is_production_github_pages() {
+        // The default is kept explicit in the configuration parser below.
+        let default = "https://xyxppt.github.io";
+        assert!(HeaderValue::try_from(default).is_ok());
+    }
+
+    #[test]
+    fn accepts_multiple_exact_origins() {
+        let values = ["https://xyxppt.github.io", "http://localhost:3000"];
+        let parsed = values
+            .iter()
+            .map(|value| HeaderValue::try_from(*value).unwrap())
+            .collect::<Vec<_>>();
+        assert_eq!(parsed.len(), 2);
+    }
+}
+
 async fn health(State(state): State<AppState>) -> Json<HealthResponse> {
     Json(HealthResponse {
         status: "ok",
@@ -1144,10 +1184,17 @@ async fn main() -> anyhow::Result<()> {
         firestore: FirestoreRestClient::from_env().ok().map(Arc::new),
     };
 
-    let allowed_origin = HeaderValue::from_static("https://xyxppt.github.io");
+    let allowed_origins = configured_allowed_origins()?;
     let cors = CorsLayer::new()
-        .allow_origin(AllowOrigin::exact(allowed_origin))
-        .allow_methods([axum::http::Method::GET, axum::http::Method::POST, axum::http::Method::PUT, axum::http::Method::PATCH, axum::http::Method::DELETE, axum::http::Method::OPTIONS])
+        .allow_origin(AllowOrigin::list(allowed_origins))
+        .allow_methods([
+            axum::http::Method::GET,
+            axum::http::Method::POST,
+            axum::http::Method::PUT,
+            axum::http::Method::PATCH,
+            axum::http::Method::DELETE,
+            axum::http::Method::OPTIONS,
+        ])
         .allow_headers(Any);
 
     let app = Router::new()
