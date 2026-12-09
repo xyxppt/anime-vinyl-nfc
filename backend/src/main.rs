@@ -577,6 +577,42 @@ async fn delete_poster_document(
     if !authorize(&collection, &id, Operation::Delete, existing.as_ref(), None, &context) {
         return Err((StatusCode::FORBIDDEN, "Deleting this item is not permitted").into_response());
     }
+
+    // Match the original poster.js behavior: attempt related deletes first,
+    // but keep going when the caller lacks permission for someone else's record.
+    if collection == "movies" {
+        let related_bonuses = firestore.query_collection_equal(
+            token, "bonuses", "movieId", &id, 1000
+        ).await.map_err(firestore_error_response)?;
+        for bonus_doc in related_bonuses {
+            let bonus_id = bonus_doc.get("name").and_then(Value::as_str)
+                .and_then(|name| name.rsplit('/').next()).unwrap_or_default();
+            if bonus_id.is_empty() { continue; }
+            let related_reports = firestore.query_collection_equal(
+                token, "stock_reports", "bonusId", bonus_id, 1000
+            ).await.map_err(firestore_error_response)?;
+            for report_doc in related_reports {
+                let report_id = report_doc.get("name").and_then(Value::as_str)
+                    .and_then(|name| name.rsplit('/').next()).unwrap_or_default();
+                if !report_id.is_empty() {
+                    let _ = firestore.delete_document(token, "stock_reports", report_id).await;
+                }
+            }
+            let _ = firestore.delete_document(token, "bonuses", bonus_id).await;
+        }
+    } else if collection == "bonuses" {
+        let related_reports = firestore.query_collection_equal(
+            token, "stock_reports", "bonusId", &id, 1000
+        ).await.map_err(firestore_error_response)?;
+        for report_doc in related_reports {
+            let report_id = report_doc.get("name").and_then(Value::as_str)
+                .and_then(|name| name.rsplit('/').next()).unwrap_or_default();
+            if !report_id.is_empty() {
+                let _ = firestore.delete_document(token, "stock_reports", report_id).await;
+            }
+        }
+    }
+
     if existing_doc.is_some() {
         firestore.delete_document(token, &collection, &id).await.map_err(firestore_error_response)?;
     }
