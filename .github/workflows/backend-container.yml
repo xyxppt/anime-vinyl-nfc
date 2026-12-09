@@ -65,4 +65,5 @@ jobs:
             .status == "ok"
             and .service == "anime-vinyl-api"
             and .firebase_auth_configured == true
+            and .firestore_configured == true
           '
