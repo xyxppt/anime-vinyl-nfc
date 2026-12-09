@@ -2,7 +2,7 @@
 FROM rust:1-slim-bookworm AS builder
 WORKDIR /app
 
-COPY backend/Cargo.toml backend/Cargo.lock ./
+COPY backend/Cargo.toml ./
 COPY backend/src ./src
 RUN cargo build --release
 
