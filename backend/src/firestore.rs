@@ -144,7 +144,7 @@ impl FirestoreRestClient {
         descending: bool,
         limit: usize,
     ) -> Result<Vec<Value>, FirestoreError> {
-        self.query_collection_with_optional_token(None, collection, order_by, descending, limit).await
+        self.query_collection_with_filter(None, collection, order_by, descending, limit, None).await
     }
 
     pub async fn query_collection(
@@ -155,18 +155,37 @@ impl FirestoreRestClient {
         descending: bool,
         limit: usize,
     ) -> Result<Vec<Value>, FirestoreError> {
-        self.query_collection_with_optional_token(Some(firebase_id_token), collection, order_by, descending, limit).await
+        self.query_collection_with_filter(Some(firebase_id_token), collection, order_by, descending, limit, None).await
     }
 
-    async fn query_collection_with_optional_token(
+    pub async fn query_collection_equal(
+        &self,
+        firebase_id_token: &str,
+        collection: &str,
+        field: &str,
+        value: &str,
+        limit: usize,
+    ) -> Result<Vec<Value>, FirestoreError> {
+        self.query_collection_with_filter(
+            Some(firebase_id_token), collection, "__name__", true, limit,
+            Some((field, serde_json::json!({ "stringValue": value }))),
+        ).await
+    }
+
+    async fn query_collection_with_filter(
         &self,
         firebase_id_token: Option<&str>,
         collection: &str,
         order_by: &str,
         descending: bool,
         limit: usize,
+        equality_filter: Option<(&str, Value)>,
     ) -> Result<Vec<Value>, FirestoreError> {
-        if !valid_path_segment(collection) || !valid_field_path(order_by) || !(1..=100).contains(&limit) {
+        if !valid_path_segment(collection)
+            || !(order_by == "__name__" || valid_field_path(order_by))
+            || !(1..=300).contains(&limit)
+            || equality_filter.as_ref().is_some_and(|(field, _)| !valid_field_path(field))
+        {
             return Err(FirestoreError::InvalidPath);
         }
         let url = format!(
@@ -174,13 +193,21 @@ impl FirestoreRestClient {
             self.project_id
         );
         let direction = if descending { "DESCENDING" } else { "ASCENDING" };
-        let body = serde_json::json!({
-            "structuredQuery": {
-                "from": [{ "collectionId": collection }],
-                "orderBy": [{ "field": { "fieldPath": order_by }, "direction": direction }],
-                "limit": limit
-            }
+        let mut structured_query = serde_json::json!({
+            "from": [{ "collectionId": collection }],
+            "orderBy": [{ "field": { "fieldPath": order_by }, "direction": direction }],
+            "limit": limit
         });
+        if let Some((field, value)) = equality_filter {
+            structured_query["where"] = serde_json::json!({
+                "fieldFilter": {
+                    "field": { "fieldPath": field },
+                    "op": "EQUAL",
+                    "value": value
+                }
+            });
+        }
+        let body = serde_json::json!({ "structuredQuery": structured_query });
         let mut request = self.client.post(url).json(&body);
         if let Some(token) = firebase_id_token {
             request = request.bearer_auth(token);
