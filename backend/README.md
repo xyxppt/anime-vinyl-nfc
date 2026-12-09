@@ -25,6 +25,9 @@ Isolated Rust backend for the Anime Vinyl web project.
 - `POST /api/v1/poster/movies`: create a movie; non-admin submissions are assigned `pending`, administrators are assigned `published`
 - `POST /api/v1/poster/bonuses`: create a published bonus
 - `POST /api/v1/poster/stock-reports`: create an approved stock report with reporter UID derived from the verified token
+- `POST /api/v1/poster/cinemas`: administrator-only cinema creation
+- `POST /api/v1/poster/branches`: administrator-only branch creation
+- The generic poster document PATCH/DELETE routes also support `cinemas` and `branches`; Firestore Rules restrict those operations to administrators
 - `PATCH /api/v1/poster/{collection}/{id}`: ownership/admin-authorized partial update for movies, bonuses, and stock reports
 - `DELETE /api/v1/poster/{collection}/{id}`: ownership/admin-authorized deletion for movies, bonuses, and stock reports
 - Firestore REST transport now has authenticated document-level get/create/replace/delete methods; these are internal building blocks and are not yet exposed as public API routes
