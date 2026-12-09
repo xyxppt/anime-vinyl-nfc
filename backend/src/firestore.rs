@@ -328,7 +328,7 @@ impl FirestoreRestClient {
         }
     }
 
-    async fn patch_document_fields(
+    pub async fn patch_document_fields(
         &self,
         firebase_id_token: &str,
         collection: &str,
