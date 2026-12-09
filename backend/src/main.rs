@@ -298,6 +298,22 @@ fn default_bonus_type() -> String { "其他".to_string() }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct CinemaCreate {
+    name: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BranchCreate {
+    cinema_id: String,
+    name: String,
+    city: String,
+    #[serde(default)]
+    address: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct StockReportCreate {
     bonus_id: String,
     branch_id: String,
@@ -397,6 +413,56 @@ async fn create_bonus(
     Ok((StatusCode::CREATED, Json(saved)))
 }
 
+async fn create_cinema(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(payload): Json<CinemaCreate>,
+) -> Result<(StatusCode, Json<Value>), Response> {
+    let name = payload.name.trim();
+    if name.is_empty() || name.chars().count() > 100 {
+        return Err((StatusCode::BAD_REQUEST, "Invalid cinema name").into_response());
+    }
+    let token = bearer_token(&headers).map_err(IntoResponse::into_response)?;
+    let claims = state.token_verifier.verify(token).await.map_err(IntoResponse::into_response)?;
+    let data = serde_json::json!({
+        "name": name,
+        "status": "published",
+        "createdAt": now_millis().to_string(),
+        "createdBy": claims.sub
+    });
+    let id = new_document_id();
+    let saved = create_poster_document(&state, token, &claims, "cinemas", &id, data).await?;
+    Ok((StatusCode::CREATED, Json(saved)))
+}
+
+async fn create_branch(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(payload): Json<BranchCreate>,
+) -> Result<(StatusCode, Json<Value>), Response> {
+    if payload.cinema_id.is_empty() || payload.cinema_id.len() > 128
+        || payload.name.trim().is_empty() || payload.name.chars().count() > 100
+        || payload.city.trim().is_empty() || payload.city.chars().count() > 40
+        || payload.address.chars().count() > 300
+    {
+        return Err((StatusCode::BAD_REQUEST, "Invalid branch data").into_response());
+    }
+    let token = bearer_token(&headers).map_err(IntoResponse::into_response)?;
+    let claims = state.token_verifier.verify(token).await.map_err(IntoResponse::into_response)?;
+    let data = serde_json::json!({
+        "cinemaId": payload.cinema_id,
+        "name": payload.name.trim(),
+        "city": payload.city.trim(),
+        "address": payload.address.trim(),
+        "status": "published",
+        "createdAt": now_millis().to_string(),
+        "createdBy": claims.sub
+    });
+    let id = new_document_id();
+    let saved = create_poster_document(&state, token, &claims, "branches", &id, data).await?;
+    Ok((StatusCode::CREATED, Json(saved)))
+}
+
 async fn create_stock_report(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -438,7 +504,7 @@ async fn patch_poster_document(
     headers: HeaderMap,
     Json(payload): Json<PosterDocumentPatch>,
 ) -> Result<Json<Value>, Response> {
-    if !["movies", "bonuses", "stock_reports"].contains(&collection.as_str())
+    if !["movies", "bonuses", "stock_reports", "cinemas", "branches"].contains(&collection.as_str())
         || payload.fields.is_empty()
     {
         return Err((StatusCode::BAD_REQUEST, "Invalid poster update").into_response());
@@ -475,7 +541,7 @@ async fn delete_poster_document(
     Path((collection, id)): Path<(String, String)>,
     headers: HeaderMap,
 ) -> Result<StatusCode, Response> {
-    if !["movies", "bonuses", "stock_reports"].contains(&collection.as_str()) {
+    if !["movies", "bonuses", "stock_reports", "cinemas", "branches"].contains(&collection.as_str()) {
         return Err((StatusCode::NOT_FOUND, "Unknown poster collection").into_response());
     }
     let token = bearer_token(&headers).map_err(IntoResponse::into_response)?;
@@ -1004,6 +1070,8 @@ async fn main() -> anyhow::Result<()> {
         .route("/api/v1/poster/movies", post(create_movie))
         .route("/api/v1/poster/bonuses", post(create_bonus))
         .route("/api/v1/poster/stock-reports", post(create_stock_report))
+        .route("/api/v1/poster/cinemas", post(create_cinema))
+        .route("/api/v1/poster/branches", post(create_branch))
         .route("/api/v1/poster/{collection}/{id}", patch(patch_poster_document).delete(delete_poster_document))
         .with_state(state)
         .layer(DefaultBodyLimit::max(2 * 1024 * 1024))
