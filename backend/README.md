@@ -22,6 +22,8 @@ Isolated Rust backend for the Anime Vinyl web project.
 - `GET /api/v1/poster/{collection}`: public listing for `movies`, `bonuses`, `cinemas`, `branches`, or `stock_reports`; default limits preserve the original page's collection caps
 - `GET /api/v1/poster/me/{collection}`: authenticated caller-owned movie, bonus, or stock-report submissions
 - `GET /api/v1/poster/favorites/me`: authenticated caller-owned favorites
+- `POST /api/v1/poster/favorites`: create a favorite; the owner UID is always taken from the verified token
+- `PATCH /api/v1/poster/favorites/{id}` and `DELETE /api/v1/poster/favorites/{id}`: update/delete a favorite only when the existing document belongs to the caller
 - `POST /api/v1/poster/movies`: create a movie; non-admin submissions are assigned `pending`, administrators are assigned `published`
 - `POST /api/v1/poster/bonuses`: create a published bonus
 - `POST /api/v1/poster/stock-reports`: create an approved stock report with reporter UID derived from the verified token
@@ -48,7 +50,7 @@ Set `FIREBASE_PROJECT_ID` to the Firebase project ID and `ADMIN_UIDS` to a comma
 
 ## Safety boundary
 
-The exposed API now includes authenticated playlist reads and partial writes. Playlist writes use the caller's Firebase ID token, check the `sync` feature flag and owner document ID, and rely on Firestore Security Rules as the final authorization boundary. Only the supplied top-level `playlists` and/or `history` fields are updated. The API does not access Realtime Database. Public share/explore reads and the bounded explore listing use unauthenticated Firestore requests where the existing rules allow public reads. All writes forward the caller's Firebase ID token so Firestore Rules remain authoritative. These routes have not yet been connected to the production website or tested against production data. Requests use the caller's Firebase ID token, so the existing Firestore Security Rules remain active. The existing GitHub Pages app remains unchanged. No production frontend traffic should be routed here yet.
+The exposed API now includes authenticated playlist and poster data operations, including owner-scoped favorites create/update/delete. Playlist writes use the caller's Firebase ID token, check the `sync` feature flag and owner document ID, and rely on Firestore Security Rules as the final authorization boundary. Only the supplied top-level `playlists` and/or `history` fields are updated. The API does not access Realtime Database. Public share/explore reads and the bounded explore listing use unauthenticated Firestore requests where the existing rules allow public reads. All writes forward the caller's Firebase ID token so Firestore Rules remain authoritative. These routes have not yet been connected to the production website or tested against production data. Requests use the caller's Firebase ID token, so the existing Firestore Security Rules remain active. The existing GitHub Pages app remains unchanged. No production frontend traffic should be routed here yet.
 
 Firebase ID token verification is not a substitute for per-resource authorization. Before data mutation routes are added, implement and test user ownership, banned-user checks, feature flags, field validation, and admin authorization in the backend. Firebase Admin privileges bypass Firestore Security Rules; any future privileged data access must reproduce the required rules explicitly.
 
