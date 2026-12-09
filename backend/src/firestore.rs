@@ -135,6 +135,37 @@ impl FirestoreRestClient {
         decode_json_response(response).await
     }
 
+    /// Runs a public, bounded query against a collection.
+    /// Firestore Security Rules still evaluate the list operation.
+    pub async fn query_collection_public(
+        &self,
+        collection: &str,
+        order_by: &str,
+        descending: bool,
+        limit: usize,
+    ) -> Result<Vec<Value>, FirestoreError> {
+        if !valid_path_segment(collection) || !valid_field_path(order_by) || !(1..=100).contains(&limit) {
+            return Err(FirestoreError::InvalidPath);
+        }
+        let url = format!(
+            "{FIRESTORE_API_BASE}/projects/{}/databases/(default)/documents:runQuery",
+            self.project_id
+        );
+        let direction = if descending { "DESCENDING" } else { "ASCENDING" };
+        let body = serde_json::json!({
+            "structuredQuery": {
+                "from": [{ "collectionId": collection }],
+                "orderBy": [{ "field": { "fieldPath": order_by }, "direction": direction }],
+                "limit": limit
+            }
+        });
+        let response = self.client.post(url).json(&body).send().await
+            .map_err(FirestoreError::Request)?;
+        let result = decode_json_response(response).await?;
+        let rows = result.as_array().ok_or(FirestoreError::InvalidPath)?;
+        Ok(rows.iter().filter_map(|row| row.get("document").cloned()).collect())
+    }
+
     /// Creates a document with a caller-supplied ID.
     ///
     /// The payload must use Firestore REST's document representation
