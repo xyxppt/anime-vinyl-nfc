@@ -524,6 +524,7 @@ async fn patch_poster_document(
 ) -> Result<Json<Value>, Response> {
     if !["movies", "bonuses", "stock_reports", "cinemas", "branches", "favorites"].contains(&collection.as_str())
         || payload.fields.is_empty()
+        || payload.fields.len() > 40
     {
         return Err((StatusCode::BAD_REQUEST, "Invalid poster update").into_response());
     }
