@@ -5,7 +5,7 @@ mod policy;
 use auth::{FirebaseClaims, FirebaseTokenVerifier, bearer_token, configured_admin_uids};
 use axum::{
     Json, Router,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::{HeaderMap, HeaderValue, StatusCode},
     response::{IntoResponse, Response},
     routing::{delete, get, post, put},
@@ -312,6 +312,42 @@ async fn delete_shared(
     Ok(StatusCode::NO_CONTENT)
 }
 
+#[derive(Deserialize)]
+struct ExploreListQuery {
+    limit: Option<usize>,
+}
+
+async fn list_explore(
+    State(state): State<AppState>,
+    Query(query): Query<ExploreListQuery>,
+) -> Result<Json<Vec<Value>>, Response> {
+    let limit = query.limit.unwrap_or(30);
+    if !(1..=30).contains(&limit) {
+        return Err((StatusCode::BAD_REQUEST, "limit must be between 1 and 30").into_response());
+    }
+    let firestore = state.firestore.as_ref().ok_or_else(|| {
+        (StatusCode::SERVICE_UNAVAILABLE, "Firestore is not configured").into_response()
+    })?;
+    let documents = firestore.query_collection_public(
+        "explore_playlists",
+        "updatedAt",
+        true,
+        limit,
+    ).await.map_err(firestore_error_response)?;
+    let items = documents.iter().map(|document| {
+        let mut item = decode_document_fields(document);
+        if let Some(object) = item.as_object_mut() {
+            if let Some(name) = document.get("name").and_then(Value::as_str) {
+                if let Some(id) = name.rsplit('/').next() {
+                    object.insert("_id".to_string(), Value::String(id.to_string()));
+                }
+            }
+        }
+        item
+    }).collect();
+    Ok(Json(items))
+}
+
 async fn get_explore(
     State(state): State<AppState>,
     Path(id): Path<String>,
@@ -558,6 +594,7 @@ async fn main() -> anyhow::Result<()> {
         .route("/api/v1/me", get(me))
         .route("/api/v1/playlists/me", get(get_my_playlists).patch(patch_my_playlists))
         .route("/api/v1/shared/{id}", get(get_shared).put(put_shared).delete(delete_shared))
+        .route("/api/v1/explore", get(list_explore))
         .route("/api/v1/explore/{id}", get(get_explore).put(put_explore).delete(delete_explore))
         .route("/api/v1/reports", post(create_report))
         .with_state(state)
