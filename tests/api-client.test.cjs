@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
+const { URLSearchParams } = require('node:url');
 
 const source = fs.readFileSync('api-client.js', 'utf8');
 
@@ -19,6 +20,7 @@ function loadClient(options = {}) {
   }
   const sandbox = {
     window,
+    URLSearchParams,
     fetch: async (url, init) => {
       calls.push({ url, init });
       const response = options.response || { status: 200, ok: true, text: async () => '{"ok":true}' };
