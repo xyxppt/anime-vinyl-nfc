@@ -186,6 +186,7 @@
         var bs = await dbAPI.getDocs(dbAPI.query(col('bonuses'), dbAPI.where('createdBy', '==', currentUser.uid), dbAPI.limit(200)));
         var rs = await dbAPI.getDocs(dbAPI.query(col('stock_reports'), dbAPI.where('reporterUid', '==', currentUser.uid), dbAPI.limit(200)));
         mySubs.movies = rows(ms); mySubs.bonuses = rows(bs); mySubs.stock_reports = rows(rs);
+      }
     } catch (e) {}
   }
 
