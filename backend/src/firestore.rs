@@ -183,7 +183,7 @@ impl FirestoreRestClient {
     ) -> Result<Vec<Value>, FirestoreError> {
         if !valid_path_segment(collection)
             || !(order_by == "__name__" || valid_field_path(order_by))
-            || !(1..=300).contains(&limit)
+            || !(1..=1000).contains(&limit)
             || equality_filter.as_ref().is_some_and(|(field, _)| !valid_field_path(field))
         {
             return Err(FirestoreError::InvalidPath);
