@@ -144,7 +144,7 @@ impl FirestoreRestClient {
         descending: bool,
         limit: usize,
     ) -> Result<Vec<Value>, FirestoreError> {
-        self.query_collection_with_filter(None, collection, order_by, descending, limit, None).await
+        self.query_collection_with_filter(None, collection, order_by, descending, limit, None, None).await
     }
 
     pub async fn query_collection(
@@ -155,7 +155,7 @@ impl FirestoreRestClient {
         descending: bool,
         limit: usize,
     ) -> Result<Vec<Value>, FirestoreError> {
-        self.query_collection_with_filter(Some(firebase_id_token), collection, order_by, descending, limit, None).await
+        self.query_collection_with_filter(Some(firebase_id_token), collection, order_by, descending, limit, None, None).await
     }
 
     pub async fn query_collection_equal(
@@ -168,7 +168,23 @@ impl FirestoreRestClient {
     ) -> Result<Vec<Value>, FirestoreError> {
         self.query_collection_with_filter(
             Some(firebase_id_token), collection, "__name__", true, limit,
-            Some((field, serde_json::json!({ "stringValue": value }))),
+            Some((field, serde_json::json!({ "stringValue": value }))), None,
+        ).await
+    }
+
+    pub async fn query_collection_public_page(
+        &self, collection: &str, limit: usize, start_after: Option<&str>,
+    ) -> Result<Vec<Value>, FirestoreError> {
+        self.query_collection_with_filter(None, collection, "__name__", false, limit, None, start_after).await
+    }
+
+    pub async fn query_collection_equal_page(
+        &self, firebase_id_token: &str, collection: &str, field: &str,
+        value: &str, limit: usize, start_after: Option<&str>,
+    ) -> Result<Vec<Value>, FirestoreError> {
+        self.query_collection_with_filter(
+            Some(firebase_id_token), collection, "__name__", true, limit,
+            Some((field, serde_json::json!({ "stringValue": value }))), start_after,
         ).await
     }
 
@@ -180,11 +196,13 @@ impl FirestoreRestClient {
         descending: bool,
         limit: usize,
         equality_filter: Option<(&str, Value)>,
+        start_after: Option<&str>,
     ) -> Result<Vec<Value>, FirestoreError> {
         if !valid_path_segment(collection)
             || !(order_by == "__name__" || valid_field_path(order_by))
             || !(1..=1000).contains(&limit)
             || equality_filter.as_ref().is_some_and(|(field, _)| !valid_field_path(field))
+            || start_after.is_some_and(|cursor| !valid_path_segment(cursor))
         {
             return Err(FirestoreError::InvalidPath);
         }
@@ -205,6 +223,13 @@ impl FirestoreRestClient {
                     "op": "EQUAL",
                     "value": value
                 }
+            });
+        }
+        if let Some(cursor) = start_after {
+            let document_name = format!("projects/{}/databases/(default)/documents/{}/{}", self.project_id, collection, cursor);
+            structured_query["startAt"] = serde_json::json!({
+                "values": [{ "referenceValue": document_name }],
+                "before": false
             });
         }
         let body = serde_json::json!({ "structuredQuery": structured_query });
