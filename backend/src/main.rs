@@ -379,7 +379,7 @@ async fn create_movie(
         "posterUrl": payload.poster_url.trim(),
         "status": status,
         "createdBy": claims.sub,
-        "createdAt": now_millis().to_string()
+        "createdAt": now_iso()
     });
     let id = new_document_id();
     let saved = create_poster_document(&state, token, &claims, "movies", &id, data).await?;
@@ -406,7 +406,7 @@ async fn create_bonus(
         "type": payload.bonus_type,
         "status": "published",
         "createdBy": claims.sub,
-        "createdAt": now_millis().to_string()
+        "createdAt": now_iso()
     });
     let id = new_document_id();
     let saved = create_poster_document(&state, token, &claims, "bonuses", &id, data).await?;
@@ -427,7 +427,7 @@ async fn create_cinema(
     let data = serde_json::json!({
         "name": name,
         "status": "published",
-        "createdAt": now_millis().to_string(),
+        "createdAt": now_iso(),
         "createdBy": claims.sub
     });
     let id = new_document_id();
@@ -455,7 +455,7 @@ async fn create_branch(
         "city": payload.city.trim(),
         "address": payload.address.trim(),
         "status": "published",
-        "createdAt": now_millis().to_string(),
+        "createdAt": now_iso(),
         "createdBy": claims.sub
     });
     let id = new_document_id();
@@ -503,7 +503,7 @@ async fn create_stock_report(
         "note": note,
         "status": "approved",
         "reporterUid": claims.sub,
-        "createdAt": now_millis().to_string()
+        "createdAt": now_iso()
     });
     let id = new_document_id();
     let saved = create_poster_document(&state, token, &claims, "stock_reports", &id, data).await?;
@@ -633,6 +633,12 @@ fn valid_share_id(id: &str) -> bool {
 
 fn now_millis() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis() as u64
+}
+
+fn now_iso() -> String {
+    time::OffsetDateTime::now_utc()
+        .format(&time::format_description::well_known::Rfc3339)
+        .unwrap_or_else(|_| "1970-01-01T00:00:00.000Z".to_string())
 }
 
 async fn get_shared(
