@@ -19,8 +19,8 @@ permissions:
   contents: read
 
 jobs:
-  build:
-    name: Build backend container image
+  build-and-smoke-test:
+    name: Build and smoke-test backend container
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -28,3 +28,41 @@ jobs:
 
       - name: Build container image
         run: docker build --file backend/Dockerfile --tag anime-vinyl-api:test .
+
+      - name: Start container and verify health endpoint
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --detach --rm \
+            --name anime-vinyl-api-smoke-test \
+            --publish 8080:8080 \
+            --env PORT=8080 \
+            --env FIREBASE_PROJECT_ID=demo-anime-vinyl \
+            --env ADMIN_UIDS=demo-admin-uid \
+            anime-vinyl-api:test
+
+          cleanup() {
+            docker stop anime-vinyl-api-smoke-test >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+
+          response=""
+          for attempt in $(seq 1 30); do
+            if response="$(curl --silent --show-error --fail http://127.0.0.1:8080/api/v1/health 2>/dev/null)"; then
+              break
+            fi
+            sleep 1
+          done
+
+          if [ -z "$response" ]; then
+            docker logs anime-vinyl-api-smoke-test
+            echo "Health endpoint did not become ready."
+            exit 1
+          fi
+
+          echo "$response"
+          echo "$response" | jq -e '
+            .status == "ok"
+            and .service == "anime-vinyl-api"
+            and .firebase_auth_configured == true
+          '
