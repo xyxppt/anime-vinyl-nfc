@@ -8,7 +8,7 @@ use axum::{
     extract::{Path, Query, State},
     http::{HeaderMap, HeaderValue, StatusCode},
     response::{IntoResponse, Response},
-    routing::{delete, get, patch, post, put},
+    routing::{get, patch, post},
     extract::DefaultBodyLimit,
 };
 use firestore::{
@@ -355,7 +355,8 @@ async fn create_movie(
     let token = bearer_token(&headers).map_err(IntoResponse::into_response)?;
     let claims = state.token_verifier.verify(token).await.map_err(IntoResponse::into_response)?;
     let admins = configured_admin_uids();
-    let admin_context = PolicyContext::from_verified_claims(Some(&claims), &admins, false, &HashMap::new());
+    let empty_features = HashMap::new();
+    let admin_context = PolicyContext::from_verified_claims(Some(&claims), &admins, false, &empty_features);
     let status = if admin_context.is_admin() { "published" } else { "pending" };
     let data = serde_json::json!({
         "title": title,
