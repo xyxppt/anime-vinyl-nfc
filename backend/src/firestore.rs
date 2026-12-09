@@ -171,6 +171,89 @@ impl FirestoreRestClient {
         decode_json_response(response).await
     }
 
+    /// Creates a document or updates only the named top-level fields.
+    /// Firestore update masks preserve every field not included in `fields`.
+    pub async fn merge_document_fields(
+        &self,
+        firebase_id_token: &str,
+        collection: &str,
+        document_id: &str,
+        fields: &serde_json::Map<String, Value>,
+    ) -> Result<Value, FirestoreError> {
+        if fields.is_empty() || fields.keys().any(|key| !valid_field_path(key)) {
+            return Err(FirestoreError::InvalidPath);
+        }
+
+        let encoded_fields = fields
+            .iter()
+            .map(|(key, value)| (key.clone(), encode_firestore_value(value)))
+            .collect::<serde_json::Map<String, Value>>();
+        let document = serde_json::json!({ "fields": encoded_fields });
+
+        match self
+            .get_document_optional(firebase_id_token, collection, document_id)
+            .await?
+        {
+            Some(_) => {
+                self.patch_document_fields(
+                    firebase_id_token,
+                    collection,
+                    document_id,
+                    &encoded_fields,
+                )
+                .await
+            }
+            None => match self
+                .create_document(firebase_id_token, collection, document_id, &document)
+                .await
+            {
+                Ok(created) => Ok(created),
+                // Another request may have created the document after our GET.
+                Err(FirestoreError::Http {
+                    status: StatusCode::CONFLICT,
+                    ..
+                }) => {
+                    self.patch_document_fields(
+                        firebase_id_token,
+                        collection,
+                        document_id,
+                        &encoded_fields,
+                    )
+                    .await
+                }
+                Err(error) => Err(error),
+            },
+        }
+    }
+
+    async fn patch_document_fields(
+        &self,
+        firebase_id_token: &str,
+        collection: &str,
+        document_id: &str,
+        fields: &serde_json::Map<String, Value>,
+    ) -> Result<Value, FirestoreError> {
+        let mut url = Url::parse(&self.document_url(collection, document_id)?)
+            .map_err(|_| FirestoreError::InvalidPath)?;
+        {
+            let mut query = url.query_pairs_mut();
+            for key in fields.keys() {
+                query.append_pair("updateMask.fieldPaths", key);
+            }
+        }
+
+        let response = self
+            .client
+            .patch(url)
+            .bearer_auth(firebase_id_token)
+            .json(&serde_json::json!({ "fields": fields }))
+            .send()
+            .await
+            .map_err(FirestoreError::Request)?;
+
+        decode_json_response(response).await
+    }
+
     pub async fn delete_document(
         &self,
         firebase_id_token: &str,
@@ -244,6 +327,68 @@ pub fn parse_feature_flags(document: Option<&Value>) -> std::collections::HashMa
     flags
 }
 
+/// Encode ordinary JSON values into Firestore REST Value objects.
+pub fn encode_firestore_value(value: &Value) -> Value {
+    match value {
+        Value::Null => serde_json::json!({ "nullValue": "NULL_VALUE" }),
+        Value::Bool(value) => serde_json::json!({ "booleanValue": value }),
+        Value::Number(value) if value.is_i64() || value.is_u64() => {
+            serde_json::json!({ "integerValue": value.to_string() })
+        }
+        Value::Number(value) => serde_json::json!({ "doubleValue": value.as_f64().unwrap_or_default() }),
+        Value::String(value) => serde_json::json!({ "stringValue": value }),
+        Value::Array(values) => serde_json::json!({
+            "arrayValue": { "values": values.iter().map(encode_firestore_value).collect::<Vec<_>>() }
+        }),
+        Value::Object(fields) => serde_json::json!({
+            "mapValue": {
+                "fields": fields.iter().map(|(key, value)| (key.clone(), encode_firestore_value(value)))
+                    .collect::<serde_json::Map<String, Value>>()
+            }
+        }),
+    }
+}
+
+/// Decode a Firestore REST Value object into ordinary JSON.
+pub fn decode_firestore_value(value: &Value) -> Value {
+    if value.get("nullValue").is_some() {
+        return Value::Null;
+    }
+    if let Some(value) = value.get("booleanValue").and_then(Value::as_bool) {
+        return Value::Bool(value);
+    }
+    if let Some(value) = value.get("integerValue").and_then(Value::as_str) {
+        return value.parse::<i64>().map(|n| Value::Number(n.into())).unwrap_or(Value::Null);
+    }
+    if let Some(value) = value.get("doubleValue").and_then(Value::as_f64) {
+        return serde_json::Number::from_f64(value).map(Value::Number).unwrap_or(Value::Null);
+    }
+    if let Some(value) = value.get("stringValue").and_then(Value::as_str) {
+        return Value::String(value.to_string());
+    }
+    if let Some(values) = value.get("arrayValue").and_then(|v| v.get("values")).and_then(Value::as_array) {
+        return Value::Array(values.iter().map(decode_firestore_value).collect());
+    }
+    if let Some(fields) = value.get("mapValue").and_then(|v| v.get("fields")).and_then(Value::as_object) {
+        return Value::Object(fields.iter().map(|(key, value)| (key.clone(), decode_firestore_value(value)))
+            .collect());
+    }
+    Value::Null
+}
+
+pub fn decode_document_field(document: Option<&Value>, field: &str) -> Value {
+    document
+        .and_then(|document| document.get("fields"))
+        .and_then(|fields| fields.get(field))
+        .map(decode_firestore_value)
+        .unwrap_or(Value::Null)
+}
+
+fn valid_field_path(value: &str) -> bool {
+    !value.is_empty()
+        && value.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+}
+
 fn valid_path_segment(value: &str) -> bool {
     !value.is_empty()
         && value
@@ -258,6 +403,25 @@ mod tests {
         valid_path_segment,
     };
     use serde_json::json;
+
+    #[test]
+    fn firestore_values_round_trip_nested_playlist_data() {
+        use super::{decode_firestore_value, encode_firestore_value};
+        let value = json!({
+            "name": "我的歌單",
+            "songs": [{"title": "Song", "videoId": "abcdefghijk"}],
+            "history": [],
+            "enabled": true,
+            "count": 12
+        });
+        assert_eq!(decode_firestore_value(&encode_firestore_value(&value)), value);
+    }
+
+    #[test]
+    fn decodes_missing_document_fields_as_null() {
+        use super::decode_document_field;
+        assert_eq!(decode_document_field(None, "playlists"), serde_json::Value::Null);
+    }
 
     #[test]
     fn reads_banned_status_from_firestore_rest_document() {
