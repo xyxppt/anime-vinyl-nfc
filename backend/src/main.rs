@@ -5,20 +5,20 @@ mod policy;
 use auth::{FirebaseClaims, FirebaseTokenVerifier, bearer_token, configured_admin_uids};
 use axum::{
     Json, Router,
-    extract::State,
+    extract::{Path, State},
     http::{HeaderMap, HeaderValue, StatusCode},
     response::{IntoResponse, Response},
-    routing::get,
+    routing::{delete, get, post, put},
     extract::DefaultBodyLimit,
 };
 use firestore::{
-    FirestoreError, FirestoreRestClient, decode_document_field, parse_feature_flags,
-    user_is_banned,
+    FirestoreError, FirestoreRestClient, decode_document_field, decode_document_fields,
+    parse_feature_flags, user_is_banned,
 };
 use policy::{Operation, PolicyContext, authorize};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
-use std::{collections::HashMap, env, net::SocketAddr, sync::Arc};
+use std::{collections::HashMap, env, net::SocketAddr, sync::Arc, time::{SystemTime, UNIX_EPOCH}};
 use tokio::net::TcpListener;
 use tower_http::{
     cors::{AllowOrigin, Any, CorsLayer},
@@ -178,6 +178,274 @@ async fn patch_my_playlists(
     }))
 }
 
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SharedWrite {
+    n: Value,
+    cs: Value,
+    s: Value,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ExploreWrite {
+    name: String,
+    #[serde(default)]
+    owner_name: String,
+    songs: Vec<Value>,
+    #[serde(default)]
+    custom_style: Value,
+    #[serde(default)]
+    cover_url: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ReportWrite {
+    target: String,
+    name: String,
+    reason: String,
+}
+
+async fn load_policy_inputs(
+    state: &AppState,
+    token: &str,
+    uid: &str,
+) -> Result<(bool, HashMap<String, bool>), Response> {
+    let firestore = state.firestore.as_ref().ok_or_else(|| {
+        (StatusCode::SERVICE_UNAVAILABLE, "Firestore is not configured").into_response()
+    })?;
+    let user = firestore.get_document_optional(token, "users", uid).await
+        .map_err(firestore_error_response)?;
+    let config = firestore.get_document_optional(token, "config", "features").await
+        .map_err(firestore_error_response)?;
+    Ok((user_is_banned(user.as_ref()), parse_feature_flags(config.as_ref())))
+}
+
+fn valid_share_id(id: &str) -> bool {
+    (6..=12).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
+}
+
+fn now_millis() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis() as u64
+}
+
+async fn get_shared(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<Json<Value>, Response> {
+    if !valid_share_id(&id) {
+        return Err((StatusCode::BAD_REQUEST, "Invalid share ID").into_response());
+    }
+    let firestore = state.firestore.as_ref().ok_or_else(|| {
+        (StatusCode::SERVICE_UNAVAILABLE, "Firestore is not configured").into_response()
+    })?;
+    let document = firestore.get_document_public("shared", &id).await
+        .map_err(firestore_error_response)?
+        .ok_or_else(|| (StatusCode::NOT_FOUND, "Shared playlist not found").into_response())?;
+    Ok(Json(decode_document_fields(&document)))
+}
+
+async fn put_shared(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+    headers: HeaderMap,
+    Json(payload): Json<SharedWrite>,
+) -> Result<Json<Value>, Response> {
+    if !valid_share_id(&id) {
+        return Err((StatusCode::BAD_REQUEST, "Invalid share ID").into_response());
+    }
+    let token = bearer_token(&headers).map_err(IntoResponse::into_response)?;
+    let claims = state.token_verifier.verify(token).await.map_err(IntoResponse::into_response)?;
+    let firestore = state.firestore.as_ref().ok_or_else(|| {
+        (StatusCode::SERVICE_UNAVAILABLE, "Firestore is not configured").into_response()
+    })?;
+    let (banned, features) = load_policy_inputs(&state, token, &claims.sub).await?;
+    let admins = configured_admin_uids();
+    let context = PolicyContext::from_verified_claims(Some(&claims), &admins, banned, &features);
+    let existing = firestore.get_document_optional(token, "shared", &id).await
+        .map_err(firestore_error_response)?;
+    let old = existing.as_ref().map(decode_document_fields);
+    let mut incoming = serde_json::json!({
+        "owner": claims.sub,
+        "n": payload.n,
+        "cs": payload.cs,
+        "s": payload.s,
+        "u": format!("{}", now_millis())
+    });
+    let operation = if existing.is_some() { Operation::Update } else { Operation::Create };
+    if !authorize("shared", &id, operation, old.as_ref(), Some(&incoming), &context) {
+        return Err((StatusCode::FORBIDDEN, "Sharing is not permitted").into_response());
+    }
+    let fields = incoming.as_object_mut().expect("object payload").clone();
+    let saved = firestore.merge_document_fields(token, "shared", &id, &fields).await
+        .map_err(firestore_error_response)?;
+    Ok(Json(decode_document_fields(&saved)))
+}
+
+async fn delete_shared(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+    headers: HeaderMap,
+) -> Result<StatusCode, Response> {
+    if !valid_share_id(&id) {
+        return Err((StatusCode::BAD_REQUEST, "Invalid share ID").into_response());
+    }
+    let token = bearer_token(&headers).map_err(IntoResponse::into_response)?;
+    let claims = state.token_verifier.verify(token).await.map_err(IntoResponse::into_response)?;
+    let firestore = state.firestore.as_ref().ok_or_else(|| {
+        (StatusCode::SERVICE_UNAVAILABLE, "Firestore is not configured").into_response()
+    })?;
+    let (banned, features) = load_policy_inputs(&state, token, &claims.sub).await?;
+    let admins = configured_admin_uids();
+    let context = PolicyContext::from_verified_claims(Some(&claims), &admins, banned, &features);
+    let existing = firestore.get_document_optional(token, "shared", &id).await
+        .map_err(firestore_error_response)?;
+    let old = existing.as_ref().map(decode_document_fields);
+    if !authorize("shared", &id, Operation::Delete, old.as_ref(), None, &context) {
+        return Err((StatusCode::FORBIDDEN, "Deleting this share is not permitted").into_response());
+    }
+    if existing.is_some() {
+        firestore.delete_document(token, "shared", &id).await.map_err(firestore_error_response)?;
+    }
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn get_explore(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<Json<Value>, Response> {
+    if !valid_share_id(&id) {
+        return Err((StatusCode::BAD_REQUEST, "Invalid playlist ID").into_response());
+    }
+    let firestore = state.firestore.as_ref().ok_or_else(|| {
+        (StatusCode::SERVICE_UNAVAILABLE, "Firestore is not configured").into_response()
+    })?;
+    let document = firestore.get_document_public("explore_playlists", &id).await
+        .map_err(firestore_error_response)?
+        .ok_or_else(|| (StatusCode::NOT_FOUND, "Public playlist not found").into_response())?;
+    Ok(Json(decode_document_fields(&document)))
+}
+
+async fn put_explore(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+    headers: HeaderMap,
+    Json(payload): Json<ExploreWrite>,
+) -> Result<Json<Value>, Response> {
+    if !valid_share_id(&id) {
+        return Err((StatusCode::BAD_REQUEST, "Invalid playlist ID").into_response());
+    }
+    if payload.name.chars().count() > 200
+        || payload.owner_name.chars().count() > 20
+        || payload.songs.len() > 500
+        || payload.songs.is_empty()
+    {
+        return Err((StatusCode::BAD_REQUEST, "Invalid public playlist data").into_response());
+    }
+    let token = bearer_token(&headers).map_err(IntoResponse::into_response)?;
+    let claims = state.token_verifier.verify(token).await.map_err(IntoResponse::into_response)?;
+    let firestore = state.firestore.as_ref().ok_or_else(|| {
+        (StatusCode::SERVICE_UNAVAILABLE, "Firestore is not configured").into_response()
+    })?;
+    let (banned, features) = load_policy_inputs(&state, token, &claims.sub).await?;
+    let admins = configured_admin_uids();
+    let context = PolicyContext::from_verified_claims(Some(&claims), &admins, banned, &features);
+    let existing = firestore.get_document_optional(token, "explore_playlists", &id).await
+        .map_err(firestore_error_response)?;
+    let old = existing.as_ref().map(decode_document_fields);
+    let views = old.as_ref().and_then(|v| v.get("views")).and_then(Value::as_u64).unwrap_or(0);
+    let incoming = serde_json::json!({
+        "id": id,
+        "name": payload.name,
+        "ownerName": payload.owner_name,
+        "ownerUid": claims.sub,
+        "songsCount": payload.songs.len(),
+        "coverUrl": payload.cover_url,
+        "songs": payload.songs,
+        "customStyle": payload.custom_style,
+        "updatedAt": now_millis().to_string(),
+        "views": views
+    });
+    let operation = if existing.is_some() { Operation::Update } else { Operation::Create };
+    if !authorize("explore_playlists", &id, operation, old.as_ref(), Some(&incoming), &context) {
+        return Err((StatusCode::FORBIDDEN, "Publishing this playlist is not permitted").into_response());
+    }
+    let fields = incoming.as_object().expect("object payload").iter()
+        .map(|(k, v)| (k.clone(), v.clone())).collect::<Map<String, Value>>();
+    let saved = firestore.merge_document_fields(token, "explore_playlists", &id, &fields).await
+        .map_err(firestore_error_response)?;
+    Ok(Json(decode_document_fields(&saved)))
+}
+
+async fn delete_explore(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+    headers: HeaderMap,
+) -> Result<StatusCode, Response> {
+    if !valid_share_id(&id) {
+        return Err((StatusCode::BAD_REQUEST, "Invalid playlist ID").into_response());
+    }
+    let token = bearer_token(&headers).map_err(IntoResponse::into_response)?;
+    let claims = state.token_verifier.verify(token).await.map_err(IntoResponse::into_response)?;
+    let firestore = state.firestore.as_ref().ok_or_else(|| {
+        (StatusCode::SERVICE_UNAVAILABLE, "Firestore is not configured").into_response()
+    })?;
+    let (banned, features) = load_policy_inputs(&state, token, &claims.sub).await?;
+    let admins = configured_admin_uids();
+    let context = PolicyContext::from_verified_claims(Some(&claims), &admins, banned, &features);
+    let existing = firestore.get_document_optional(token, "explore_playlists", &id).await
+        .map_err(firestore_error_response)?;
+    let old = existing.as_ref().map(decode_document_fields);
+    if !authorize("explore_playlists", &id, Operation::Delete, old.as_ref(), None, &context) {
+        return Err((StatusCode::FORBIDDEN, "Deleting this public playlist is not permitted").into_response());
+    }
+    if existing.is_some() {
+        firestore.delete_document(token, "explore_playlists", &id).await.map_err(firestore_error_response)?;
+    }
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn create_report(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(payload): Json<ReportWrite>,
+) -> Result<Json<Value>, Response> {
+    if payload.reason.trim().is_empty()
+        || payload.reason.chars().count() > 200
+        || payload.name.chars().count() > 80
+        || payload.target.is_empty()
+        || payload.target.len() > 128
+    {
+        return Err((StatusCode::BAD_REQUEST, "Invalid report data").into_response());
+    }
+    let token = bearer_token(&headers).map_err(IntoResponse::into_response)?;
+    let claims = state.token_verifier.verify(token).await.map_err(IntoResponse::into_response)?;
+    let firestore = state.firestore.as_ref().ok_or_else(|| {
+        (StatusCode::SERVICE_UNAVAILABLE, "Firestore is not configured").into_response()
+    })?;
+    let (banned, features) = load_policy_inputs(&state, token, &claims.sub).await?;
+    let admins = configured_admin_uids();
+    let context = PolicyContext::from_verified_claims(Some(&claims), &admins, banned, &features);
+    let incoming = serde_json::json!({
+        "target": payload.target,
+        "name": payload.name,
+        "reason": payload.reason.trim(),
+        "reporter": claims.sub,
+        "at": now_millis()
+    });
+    if !authorize("reports", "", Operation::Create, None, Some(&incoming), &context) {
+        return Err((StatusCode::FORBIDDEN, "Submitting a report is not permitted").into_response());
+    }
+    let id = format!("r{}", SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_nanos());
+    let fields = incoming.as_object().expect("object payload").iter()
+        .map(|(k, v)| (k.clone(), v.clone())).collect::<Map<String, Value>>();
+    let saved = firestore.merge_document_fields(token, "reports", &id, &fields).await
+        .map_err(firestore_error_response)?;
+    Ok(Json(serde_json::json!({ "id": id, "report": decode_document_fields(&saved) })))
+}
+
 async fn health(State(state): State<AppState>) -> Json<HealthResponse> {
     Json(HealthResponse {
         status: "ok",
@@ -275,13 +543,16 @@ async fn main() -> anyhow::Result<()> {
     let allowed_origin = HeaderValue::from_static("https://xyxppt.github.io");
     let cors = CorsLayer::new()
         .allow_origin(AllowOrigin::exact(allowed_origin))
-        .allow_methods([axum::http::Method::GET, axum::http::Method::PATCH, axum::http::Method::OPTIONS])
+        .allow_methods([axum::http::Method::GET, axum::http::Method::POST, axum::http::Method::PUT, axum::http::Method::PATCH, axum::http::Method::DELETE, axum::http::Method::OPTIONS])
         .allow_headers(Any);
 
     let app = Router::new()
         .route("/api/v1/health", get(health))
         .route("/api/v1/me", get(me))
         .route("/api/v1/playlists/me", get(get_my_playlists).patch(patch_my_playlists))
+        .route("/api/v1/shared/{id}", get(get_shared).put(put_shared).delete(delete_shared))
+        .route("/api/v1/explore/{id}", get(get_explore).put(put_explore).delete(delete_explore))
+        .route("/api/v1/reports", post(create_report))
         .with_state(state)
         .layer(DefaultBodyLimit::max(2 * 1024 * 1024))
         .layer(cors)
