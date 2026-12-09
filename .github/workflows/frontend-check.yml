@@ -8,6 +8,7 @@ on:
       - "api-client.js"
       - "app.js"
       - "poster.js"
+      - "tests/api-client.test.cjs"
       - ".github/workflows/frontend-check.yml"
   pull_request:
     paths:
