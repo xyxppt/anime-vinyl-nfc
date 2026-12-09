@@ -279,6 +279,226 @@ async fn list_my_favorites(
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct MovieCreate {
+    title: String,
+    #[serde(default)]
+    poster_url: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BonusCreate {
+    movie_id: String,
+    title: String,
+    #[serde(default = "default_bonus_type")]
+    bonus_type: String,
+}
+
+fn default_bonus_type() -> String { "其他".to_string() }
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct StockReportCreate {
+    bonus_id: String,
+    branch_id: String,
+    stock_status: String,
+    #[serde(default)]
+    note: String,
+}
+
+fn new_document_id() -> String {
+    format!("d{}", SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_nanos())
+}
+
+async fn create_poster_document(
+    state: &AppState,
+    token: &str,
+    claims: &FirebaseClaims,
+    collection: &str,
+    id: &str,
+    data: Value,
+) -> Result<Value, Response> {
+    let firestore = state.firestore.as_ref().ok_or_else(|| {
+        (StatusCode::SERVICE_UNAVAILABLE, "Firestore is not configured").into_response()
+    })?;
+    let (banned, features) = load_policy_inputs(state, token, &claims.sub).await?;
+    let admins = configured_admin_uids();
+    let context = PolicyContext::from_verified_claims(Some(claims), &admins, banned, &features);
+    if !authorize(collection, id, Operation::Create, None, Some(&data), &context) {
+        return Err((StatusCode::FORBIDDEN, "Creating this item is not permitted").into_response());
+    }
+    let fields = data.as_object().ok_or_else(|| {
+        (StatusCode::BAD_REQUEST, "Invalid document").into_response()
+    })?;
+    let encoded = fields.iter().map(|(key, value)| {
+        (key.clone(), encode_firestore_value(value))
+    }).collect::<Map<String, Value>>();
+    let saved = firestore.create_document(
+        token, collection, id, &serde_json::json!({ "fields": encoded })
+    ).await.map_err(firestore_error_response)?;
+    Ok(firestore_document_with_id(&saved))
+}
+
+async fn create_movie(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(payload): Json<MovieCreate>,
+) -> Result<(StatusCode, Json<Value>), Response> {
+    let title = payload.title.trim();
+    if title.is_empty() || title.chars().count() > 100 || payload.poster_url.len() > 2048
+        || (!payload.poster_url.is_empty()
+            && !payload.poster_url.starts_with("https://")
+            && !payload.poster_url.starts_with("http://"))
+    {
+        return Err((StatusCode::BAD_REQUEST, "Invalid movie data").into_response());
+    }
+    let token = bearer_token(&headers).map_err(IntoResponse::into_response)?;
+    let claims = state.token_verifier.verify(token).await.map_err(IntoResponse::into_response)?;
+    let admins = configured_admin_uids();
+    let admin_context = PolicyContext::from_verified_claims(Some(&claims), &admins, false, &HashMap::new());
+    let status = if admin_context.is_admin() { "published" } else { "pending" };
+    let data = serde_json::json!({
+        "title": title,
+        "posterUrl": payload.poster_url.trim(),
+        "status": status,
+        "createdBy": claims.sub,
+        "createdAt": now_millis().to_string()
+    });
+    let id = new_document_id();
+    let saved = create_poster_document(&state, token, &claims, "movies", &id, data).await?;
+    Ok((StatusCode::CREATED, Json(saved)))
+}
+
+async fn create_bonus(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(payload): Json<BonusCreate>,
+) -> Result<(StatusCode, Json<Value>), Response> {
+    let title = payload.title.trim();
+    if payload.movie_id.is_empty() || payload.movie_id.len() > 128
+        || title.is_empty() || title.chars().count() > 60
+        || payload.bonus_type.chars().count() > 40
+    {
+        return Err((StatusCode::BAD_REQUEST, "Invalid bonus data").into_response());
+    }
+    let token = bearer_token(&headers).map_err(IntoResponse::into_response)?;
+    let claims = state.token_verifier.verify(token).await.map_err(IntoResponse::into_response)?;
+    let data = serde_json::json!({
+        "movieId": payload.movie_id,
+        "title": title,
+        "type": payload.bonus_type,
+        "status": "published",
+        "createdBy": claims.sub,
+        "createdAt": now_millis().to_string()
+    });
+    let id = new_document_id();
+    let saved = create_poster_document(&state, token, &claims, "bonuses", &id, data).await?;
+    Ok((StatusCode::CREATED, Json(saved)))
+}
+
+async fn create_stock_report(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(payload): Json<StockReportCreate>,
+) -> Result<(StatusCode, Json<Value>), Response> {
+    let note = payload.note.trim();
+    if payload.bonus_id.is_empty() || payload.bonus_id.len() > 128
+        || payload.branch_id.is_empty() || payload.branch_id.len() > 128
+        || !["尚有庫存", "已兌換完畢"].contains(&payload.stock_status.as_str())
+        || note.chars().count() > 200
+    {
+        return Err((StatusCode::BAD_REQUEST, "Invalid stock report data").into_response());
+    }
+    let token = bearer_token(&headers).map_err(IntoResponse::into_response)?;
+    let claims = state.token_verifier.verify(token).await.map_err(IntoResponse::into_response)?;
+    let data = serde_json::json!({
+        "bonusId": payload.bonus_id,
+        "branchId": payload.branch_id,
+        "stockStatus": payload.stock_status,
+        "note": note,
+        "status": "approved",
+        "reporterUid": claims.sub,
+        "createdAt": now_millis().to_string()
+    });
+    let id = new_document_id();
+    let saved = create_poster_document(&state, token, &claims, "stock_reports", &id, data).await?;
+    Ok((StatusCode::CREATED, Json(saved)))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PosterDocumentPatch {
+    fields: Map<String, Value>,
+}
+
+async fn patch_poster_document(
+    State(state): State<AppState>,
+    Path((collection, id)): Path<(String, String)>,
+    headers: HeaderMap,
+    Json(payload): Json<PosterDocumentPatch>,
+) -> Result<Json<Value>, Response> {
+    if !["movies", "bonuses", "stock_reports"].contains(&collection.as_str())
+        || payload.fields.is_empty()
+    {
+        return Err((StatusCode::BAD_REQUEST, "Invalid poster update").into_response());
+    }
+    let token = bearer_token(&headers).map_err(IntoResponse::into_response)?;
+    let claims = state.token_verifier.verify(token).await.map_err(IntoResponse::into_response)?;
+    let firestore = state.firestore.as_ref().ok_or_else(|| {
+        (StatusCode::SERVICE_UNAVAILABLE, "Firestore is not configured").into_response()
+    })?;
+    let (banned, features) = load_policy_inputs(&state, token, &claims.sub).await?;
+    let admins = configured_admin_uids();
+    let context = PolicyContext::from_verified_claims(Some(&claims), &admins, banned, &features);
+    let existing_doc = firestore.get_document_optional(token, &collection, &id).await
+        .map_err(firestore_error_response)?
+        .ok_or_else(|| (StatusCode::NOT_FOUND, "Poster document not found").into_response())?;
+    let existing = decode_document_fields(&existing_doc);
+    let mut incoming = existing.clone();
+    for (key, value) in &payload.fields {
+        incoming.as_object_mut().expect("document object").insert(key.clone(), value.clone());
+    }
+    if !authorize(&collection, &id, Operation::Update, Some(&existing), Some(&incoming), &context) {
+        return Err((StatusCode::FORBIDDEN, "Updating this item is not permitted").into_response());
+    }
+    let encoded = payload.fields.iter().map(|(key, value)| {
+        (key.clone(), encode_firestore_value(value))
+    }).collect::<Map<String, Value>>();
+    let saved = firestore.patch_document_fields(token, &collection, &id, &encoded).await
+        .map_err(firestore_error_response)?;
+    Ok(Json(firestore_document_with_id(&saved)))
+}
+
+async fn delete_poster_document(
+    State(state): State<AppState>,
+    Path((collection, id)): Path<(String, String)>,
+    headers: HeaderMap,
+) -> Result<StatusCode, Response> {
+    if !["movies", "bonuses", "stock_reports"].contains(&collection.as_str()) {
+        return Err((StatusCode::NOT_FOUND, "Unknown poster collection").into_response());
+    }
+    let token = bearer_token(&headers).map_err(IntoResponse::into_response)?;
+    let claims = state.token_verifier.verify(token).await.map_err(IntoResponse::into_response)?;
+    let firestore = state.firestore.as_ref().ok_or_else(|| {
+        (StatusCode::SERVICE_UNAVAILABLE, "Firestore is not configured").into_response()
+    })?;
+    let (banned, features) = load_policy_inputs(&state, token, &claims.sub).await?;
+    let admins = configured_admin_uids();
+    let context = PolicyContext::from_verified_claims(Some(&claims), &admins, banned, &features);
+    let existing_doc = firestore.get_document_optional(token, &collection, &id).await
+        .map_err(firestore_error_response)?;
+    let existing = existing_doc.as_ref().map(decode_document_fields);
+    if !authorize(&collection, &id, Operation::Delete, existing.as_ref(), None, &context) {
+        return Err((StatusCode::FORBIDDEN, "Deleting this item is not permitted").into_response());
+    }
+    if existing_doc.is_some() {
+        firestore.delete_document(token, &collection, &id).await.map_err(firestore_error_response)?;
+    }
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct SharedWrite {
     n: Value,
     cs: Value,
@@ -780,6 +1000,10 @@ async fn main() -> anyhow::Result<()> {
         .route("/api/v1/poster/{collection}", get(list_poster_collection))
         .route("/api/v1/poster/me/{collection}", get(list_my_poster_submissions))
         .route("/api/v1/poster/favorites/me", get(list_my_favorites))
+        .route("/api/v1/poster/movies", post(create_movie))
+        .route("/api/v1/poster/bonuses", post(create_bonus))
+        .route("/api/v1/poster/stock-reports", post(create_stock_report))
+        .route("/api/v1/poster/{collection}/{id}", patch(patch_poster_document).delete(delete_poster_document))
         .with_state(state)
         .layer(DefaultBodyLimit::max(2 * 1024 * 1024))
         .layer(cors)
