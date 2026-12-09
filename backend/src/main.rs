@@ -483,6 +483,47 @@ async fn delete_explore(
     Ok(StatusCode::NO_CONTENT)
 }
 
+#[derive(Deserialize)]
+struct ReportListQuery {
+    limit: Option<usize>,
+}
+
+async fn list_reports(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(query): Query<ReportListQuery>,
+) -> Result<Json<Vec<Value>>, Response> {
+    let token = bearer_token(&headers).map_err(IntoResponse::into_response)?;
+    let claims = state.token_verifier.verify(token).await.map_err(IntoResponse::into_response)?;
+    let firestore = state.firestore.as_ref().ok_or_else(|| {
+        (StatusCode::SERVICE_UNAVAILABLE, "Firestore is not configured").into_response()
+    })?;
+    let admins = configured_admin_uids();
+    let features = HashMap::new();
+    let context = PolicyContext::from_verified_claims(Some(&claims), &admins, false, &features);
+    if !authorize("reports", "", Operation::List, None, None, &context) {
+        return Err((StatusCode::FORBIDDEN, "Only administrators can view reports").into_response());
+    }
+    let limit = query.limit.unwrap_or(100);
+    if !(1..=100).contains(&limit) {
+        return Err((StatusCode::BAD_REQUEST, "limit must be between 1 and 100").into_response());
+    }
+    let documents = firestore.query_collection(token, "reports", "at", true, limit).await
+        .map_err(firestore_error_response)?;
+    let items = documents.iter().map(|document| {
+        let mut item = decode_document_fields(document);
+        if let Some(object) = item.as_object_mut() {
+            if let Some(name) = document.get("name").and_then(Value::as_str) {
+                if let Some(id) = name.rsplit('/').next() {
+                    object.insert("id".to_string(), Value::String(id.to_string()));
+                }
+            }
+        }
+        item
+    }).collect();
+    Ok(Json(items))
+}
+
 async fn create_report(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -637,7 +678,7 @@ async fn main() -> anyhow::Result<()> {
         .route("/api/v1/explore", get(list_explore))
         .route("/api/v1/explore/{id}", get(get_explore).put(put_explore).delete(delete_explore))
         .route("/api/v1/explore/{id}/view", post(increment_explore_view))
-        .route("/api/v1/reports", post(create_report))
+        .route("/api/v1/reports", get(list_reports).post(create_report))
         .with_state(state)
         .layer(DefaultBodyLimit::max(2 * 1024 * 1024))
         .layer(cors)
