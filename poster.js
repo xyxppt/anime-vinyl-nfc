@@ -108,31 +108,60 @@
     if (!force && Date.now() - lastRefresh < 1500) return;
     busy = true;
     try {
-      var snaps = await Promise.all([
-        dbAPI.getDocs(dbAPI.query(col('movies'), dbAPI.limit(300))),
-        dbAPI.getDocs(dbAPI.query(col('bonuses'), dbAPI.limit(500))),
-        dbAPI.getDocs(dbAPI.query(col('cinemas'), dbAPI.limit(200))),
-        dbAPI.getDocs(dbAPI.query(col('branches'), dbAPI.limit(800))),
-        dbAPI.getDocs(dbAPI.query(col('stock_reports'), dbAPI.limit(800)))
-      ]);
-      
-      var allMovies = rows(snaps[0]);
-      movies = allMovies.filter(function(m) {
-        return m.status === 'published' || isAdmin() || m.createdBy === (currentUser ? currentUser.uid : null);
-      });
+      if (window.AVApi && window.AVApi.isConfigured()) {
+        // Staged migration: reads use Rust only after an API base URL is
+        // explicitly configured. Writes remain on the existing Firestore path.
+        var apiRows = await Promise.all([
+          window.AVApi.poster.list('movies', { limit: 300 }),
+          window.AVApi.poster.list('bonuses', { limit: 500 }),
+          window.AVApi.poster.list('cinemas', { limit: 200 }),
+          window.AVApi.poster.list('branches', { limit: 800 }),
+          window.AVApi.poster.list('stock_reports', { limit: 800 })
+        ]);
 
-      bonuses = rows(snaps[1]);
-      cinemas = rows(snaps[2]);
-      branches = rows(snaps[3]);
-      reports = rows(snaps[4]);
-      
-      if (currentUser) {
-        var fs = await dbAPI.getDocs(dbAPI.query(col('favorites'), dbAPI.where('uid', '==', currentUser.uid), dbAPI.limit(300)));
-        favorites = rows(fs);
-        await loadMySubs();
+        movies = apiRows[0].filter(function(m) {
+          return m.status === 'published' || isAdmin() || m.createdBy === (currentUser ? currentUser.uid : null);
+        });
+        bonuses = apiRows[1];
+        cinemas = apiRows[2];
+        branches = apiRows[3];
+        reports = apiRows[4];
+
+        if (currentUser) {
+          favorites = await window.AVApi.poster.listFavorites({ limit: 300 });
+          await loadMySubs();
+        } else {
+          favorites = [];
+          mySubs = { movies: [], bonuses: [], stock_reports: [] };
+        }
       } else {
-        favorites = [];
-        mySubs = { movies: [], bonuses: [], stock_reports: [] };
+        // Original Firebase SDK path remains the default and fallback.
+        var snaps = await Promise.all([
+          dbAPI.getDocs(dbAPI.query(col('movies'), dbAPI.limit(300))),
+          dbAPI.getDocs(dbAPI.query(col('bonuses'), dbAPI.limit(500))),
+          dbAPI.getDocs(dbAPI.query(col('cinemas'), dbAPI.limit(200))),
+          dbAPI.getDocs(dbAPI.query(col('branches'), dbAPI.limit(800))),
+          dbAPI.getDocs(dbAPI.query(col('stock_reports'), dbAPI.limit(800)))
+        ]);
+
+        var allMovies = rows(snaps[0]);
+        movies = allMovies.filter(function(m) {
+          return m.status === 'published' || isAdmin() || m.createdBy === (currentUser ? currentUser.uid : null);
+        });
+
+        bonuses = rows(snaps[1]);
+        cinemas = rows(snaps[2]);
+        branches = rows(snaps[3]);
+        reports = rows(snaps[4]);
+
+        if (currentUser) {
+          var fs = await dbAPI.getDocs(dbAPI.query(col('favorites'), dbAPI.where('uid', '==', currentUser.uid), dbAPI.limit(300)));
+          favorites = rows(fs);
+          await loadMySubs();
+        } else {
+          favorites = [];
+          mySubs = { movies: [], bonuses: [], stock_reports: [] };
+        }
       }
       lastRefresh = Date.now(); render();
     } catch (e) {
@@ -143,10 +172,20 @@
   async function loadMySubs() {
     if (!currentUser) return;
     try {
-      var ms = await dbAPI.getDocs(dbAPI.query(col('movies'), dbAPI.where('createdBy', '==', currentUser.uid), dbAPI.limit(100)));
-      var bs = await dbAPI.getDocs(dbAPI.query(col('bonuses'), dbAPI.where('createdBy', '==', currentUser.uid), dbAPI.limit(200)));
-      var rs = await dbAPI.getDocs(dbAPI.query(col('stock_reports'), dbAPI.where('reporterUid', '==', currentUser.uid), dbAPI.limit(200)));
-      mySubs.movies = rows(ms); mySubs.bonuses = rows(bs); mySubs.stock_reports = rows(rs);
+      if (window.AVApi && window.AVApi.isConfigured()) {
+        var apiMine = await Promise.all([
+          window.AVApi.poster.listMine('movies', { limit: 100 }),
+          window.AVApi.poster.listMine('bonuses', { limit: 200 }),
+          window.AVApi.poster.listMine('stock_reports', { limit: 200 })
+        ]);
+        mySubs.movies = apiMine[0];
+        mySubs.bonuses = apiMine[1];
+        mySubs.stock_reports = apiMine[2];
+      } else {
+        var ms = await dbAPI.getDocs(dbAPI.query(col('movies'), dbAPI.where('createdBy', '==', currentUser.uid), dbAPI.limit(100)));
+        var bs = await dbAPI.getDocs(dbAPI.query(col('bonuses'), dbAPI.where('createdBy', '==', currentUser.uid), dbAPI.limit(200)));
+        var rs = await dbAPI.getDocs(dbAPI.query(col('stock_reports'), dbAPI.where('reporterUid', '==', currentUser.uid), dbAPI.limit(200)));
+        mySubs.movies = rows(ms); mySubs.bonuses = rows(bs); mySubs.stock_reports = rows(rs);
     } catch (e) {}
   }
 
