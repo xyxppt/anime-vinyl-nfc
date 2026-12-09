@@ -506,6 +506,30 @@ mod tests {
     }
 
     #[test]
+    fn favorites_create_requires_verified_owner_uid_but_not_unbanned_status() {
+        let features = HashMap::new();
+        let user = context(Some("u1"), false, true, &features);
+        assert!(authorize(
+            "favorites", "f1", Operation::Create, None,
+            Some(&json!({"uid":"u1","movieId":"m1"})), &user
+        ));
+        assert!(!authorize(
+            "favorites", "f1", Operation::Create, None,
+            Some(&json!({"uid":"u2","movieId":"m1"})), &user
+        ));
+    }
+
+    #[test]
+    fn favorites_delete_requires_existing_document_owner() {
+        let features = HashMap::new();
+        let owner = context(Some("u1"), false, false, &features);
+        let other = context(Some("u2"), false, false, &features);
+        let existing = json!({"uid":"u1","movieId":"m1"});
+        assert!(authorize("favorites", "f1", Operation::Delete, Some(&existing), None, &owner));
+        assert!(!authorize("favorites", "f1", Operation::Delete, Some(&existing), None, &other));
+    }
+
+    #[test]
     fn favorites_update_checks_existing_owner_only() {
         let features = HashMap::new();
         let owner = context(Some("u1"), false, false, &features);
