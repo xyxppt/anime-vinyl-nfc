@@ -283,6 +283,31 @@ impl FirestoreRestClient {
         document_id: &str,
         fields: &serde_json::Map<String, Value>,
     ) -> Result<Value, FirestoreError> {
+        self.patch_document_fields_optional_token(
+            Some(firebase_id_token), collection, document_id, fields
+        ).await
+    }
+
+    /// Updates selected fields under public Firestore Rules without sign-in.
+    pub async fn patch_document_fields_public(
+        &self,
+        collection: &str,
+        document_id: &str,
+        fields: &serde_json::Map<String, Value>,
+    ) -> Result<Value, FirestoreError> {
+        self.patch_document_fields_optional_token(None, collection, document_id, fields).await
+    }
+
+    async fn patch_document_fields_optional_token(
+        &self,
+        firebase_id_token: Option<&str>,
+        collection: &str,
+        document_id: &str,
+        fields: &serde_json::Map<String, Value>,
+    ) -> Result<Value, FirestoreError> {
+        if fields.is_empty() || fields.keys().any(|key| !valid_field_path(key)) {
+            return Err(FirestoreError::InvalidPath);
+        }
         let mut url = Url::parse(&self.document_url(collection, document_id)?)
             .map_err(|_| FirestoreError::InvalidPath)?;
         {
@@ -292,10 +317,11 @@ impl FirestoreRestClient {
             }
         }
 
-        let response = self
-            .client
-            .patch(url)
-            .bearer_auth(firebase_id_token)
+        let mut request = self.client.patch(url);
+        if let Some(token) = firebase_id_token {
+            request = request.bearer_auth(token);
+        }
+        let response = request
             .json(&serde_json::json!({ "fields": fields }))
             .send()
             .await
