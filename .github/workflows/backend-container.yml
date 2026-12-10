@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   build-and-smoke-test:
-    name: Validate staging settings, build, and smoke-test
+    name: Validate staging settings, test, build, and smoke-test
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -48,6 +48,28 @@ jobs:
           fi
           echo "Staging project ID and admin allowlist are present."
           echo "Secret values are intentionally not printed."
+
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: backend
+
+      - name: Check Rust formatting
+        working-directory: backend
+        run: cargo fmt --all -- --check
+
+      - name: Compile Rust backend
+        working-directory: backend
+        run: cargo check
+
+      - name: Run Rust unit tests
+        working-directory: backend
+        run: cargo test
 
       - name: Build container image
         run: docker build --file backend/Dockerfile --tag anime-vinyl-api:test .
