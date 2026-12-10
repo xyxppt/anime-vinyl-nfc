@@ -56,7 +56,6 @@ impl FirestoreRestClient {
         Self::with_api_base(project_id, FIRESTORE_API_BASE)
     }
 
-    #[cfg(test)]
     fn with_api_base(project_id: String, api_base: &str) -> Result<Self, FirestoreError> {
         if project_id.is_empty()
             || !project_id
