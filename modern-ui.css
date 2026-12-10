@@ -1214,3 +1214,16 @@ body {
 @media (max-width:360px) {
   #memberHome #playlistGrid { grid-template-columns:1fr; }
 }
+
+
+/* === Tonearm position correction: on-record while playing === */
+/* Playback state is already driven by YouTube's real playing/paused events.
+   Keep the arm parked outside the record while idle, and swing inward onto
+   the playable groove while audio is actually playing. */
+#viewPlay .tonearm {
+  transform: rotate(-16deg);
+  transition: transform .8s cubic-bezier(.34, 1.15, .5, 1);
+}
+body.playing #viewPlay .tonearm {
+  transform: rotate(24deg);
+}
