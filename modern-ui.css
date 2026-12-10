@@ -251,3 +251,138 @@ body.atm-cyberpunk #bg-fx,body.atm-crt #bg-fx { display:block!important; }
   html { scroll-behavior:auto; }
   *,*::before,*::after { animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important; }
 }
+
+
+/* === Refinement: member dashboard hierarchy + compact, contained turntable === */
+#memberHome {
+  padding: 18px 0 30px;
+  position: relative;
+}
+#memberHome::before {
+  content: "YOUR ANIME SOUNDTRACK";
+  display: block;
+  margin: 0 0 10px;
+  color: #b9a6ff;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: .24em;
+}
+#memberHome::after { content: none; }
+#memberHome .list-actions {
+  display: grid !important;
+  grid-template-columns: repeat(2,minmax(0,1fr)) !important;
+  gap: 11px !important;
+  margin: 0 0 24px !important;
+  padding: 19px;
+  border: 1px solid rgba(205,190,255,.17);
+  border-radius: 22px;
+  background:
+    radial-gradient(ellipse at 90% 0%,rgba(153,121,255,.18),transparent 48%),
+    linear-gradient(145deg,rgba(31,31,51,.96),rgba(15,17,29,.96));
+  box-shadow: 0 18px 42px rgba(0,0,0,.22),inset 0 1px rgba(255,255,255,.05);
+}
+#memberHome .list-actions::before {
+  content: "把喜歡的動畫，收藏成自己的聲音空間。";
+  grid-column: 1/-1;
+  display: block;
+  margin: 0 0 7px;
+  color: #b8b5cb;
+  font-size: 13px;
+  line-height: 1.7;
+}
+#memberHome .list-actions .btn-block {
+  min-width: 0;
+  min-height: 58px;
+  padding: 13px 14px;
+  border: 1px solid rgba(205,190,255,.17);
+  border-radius: 15px;
+  background: linear-gradient(145deg,rgba(255,255,255,.085),rgba(255,255,255,.025));
+  color: #f3efff;
+  font-size: 13px;
+  font-weight: 750;
+  text-align: left;
+  box-shadow: inset 0 1px rgba(255,255,255,.04);
+}
+#memberHome .list-actions .btn-block.primary {
+  grid-column: 1/-1;
+  min-height: 70px;
+  padding: 17px 18px;
+  color: #171020;
+  font-size: 17px;
+  background: linear-gradient(115deg,#e0d1ff,#ad91ff 58%,#8b70df);
+  box-shadow: 0 12px 30px rgba(135,99,220,.24);
+}
+#memberHome .playlist-grid {
+  gap: 14px;
+}
+#memberHome .playlist-card {
+  min-height: 145px;
+  padding: 18px;
+  border-radius: 20px;
+  background:
+    radial-gradient(circle at 92% 12%,rgba(174,145,255,.2),transparent 42%),
+    linear-gradient(145deg,#25263e,#121522 76%);
+}
+#memberHome .playlist-card::before {
+  width: 112px;
+  height: 112px;
+  right: -22px;
+  top: -24px;
+}
+#memberHome .pc-title { font-size: 15px; }
+#memberHome .pc-meta { font-size: 11px; }
+
+/* The original turntable is 340px; keep it compact and keep every arm part
+   inside the platter on narrow phones as well as larger screens. */
+#viewPlay .plinth-wrapper {
+  width: min(74vw, 300px);
+  max-width: 300px;
+  aspect-ratio: 1;
+  margin: 4px auto 0;
+  overflow: visible;
+}
+#viewPlay .plinth {
+  overflow: hidden;
+}
+#viewPlay .vinyl {
+  inset: 17px;
+}
+#viewPlay .tonearm {
+  top: 10%;
+  right: 14%;
+  height: 42%;
+  transform-origin: 0 0;
+}
+body.playing #viewPlay .tonearm {
+  transform: rotate(-25deg);
+}
+#viewPlay .arm-base {
+  width: 23px;
+  height: 23px;
+  left: -11.5px;
+  top: -11.5px;
+}
+#viewPlay .arm-rod {
+  width: 5px;
+  left: -2.5px;
+}
+#viewPlay .arm-head {
+  width: 16px;
+  height: 22px;
+  left: -8px;
+  bottom: -10px;
+}
+#viewPlay .controls { gap: 22px; }
+@media (max-width:560px) {
+  #memberHome { padding-top: 12px; }
+  #memberHome .list-actions { padding: 14px; gap: 9px !important; }
+  #memberHome .list-actions .btn-block { min-height: 56px; padding: 12px; font-size: 12px; }
+  #memberHome .list-actions .btn-block.primary { min-height: 64px; font-size: 16px; }
+  #memberHome .playlist-card { min-height: 132px; padding: 14px; }
+  #viewPlay .plinth-wrapper { width: min(74vw, 280px); max-width: 280px; }
+  #viewPlay .controls { gap: 16px; }
+}
+@media (max-width:360px) {
+  #memberHome .list-actions { grid-template-columns: 1fr !important; }
+  #memberHome .list-actions .btn-block.primary { grid-column: auto; }
+}
