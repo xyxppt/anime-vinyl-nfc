@@ -386,3 +386,55 @@ body.playing #viewPlay .tonearm {
   #memberHome .list-actions { grid-template-columns: 1fr !important; }
   #memberHome .list-actions .btn-block.primary { grid-column: auto; }
 }
+
+
+/* === Restore the original turntable geometry; keep only a gentle size adjustment === */
+#viewPlay .plinth-wrapper {
+  width: min(85vw, 340px);
+  max-width: 340px;
+  aspect-ratio: 1;
+  margin: 8px auto 2px;
+  overflow: visible;
+}
+#viewPlay .plinth {
+  overflow: visible;
+}
+#viewPlay .vinyl {
+  inset: 18px;
+}
+#viewPlay .tonearm {
+  top: 8%;
+  right: 10%;
+  width: 0;
+  height: 55%;
+  transform-origin: 0 0;
+  transform: rotate(-16deg);
+  overflow: visible;
+}
+body.playing #viewPlay .tonearm {
+  transform: rotate(-31deg);
+}
+#viewPlay .arm-base {
+  top: -14px;
+  left: -14px;
+  width: 28px;
+  height: 28px;
+}
+#viewPlay .arm-rod {
+  top: 0;
+  left: -3px;
+  width: 6px;
+  height: 100%;
+}
+#viewPlay .arm-head {
+  bottom: -13px;
+  left: -9px;
+  width: 18px;
+  height: 27px;
+}
+@media (max-width: 560px) {
+  #viewPlay .plinth-wrapper {
+    width: min(85vw, 320px);
+    max-width: 320px;
+  }
+}
