@@ -34,6 +34,7 @@ impl std::error::Error for FirestoreError {}
 pub struct FirestoreRestClient {
     client: Client,
     project_id: String,
+    api_base: Url,
 }
 
 impl FirestoreRestClient {
@@ -52,9 +53,26 @@ impl FirestoreRestClient {
             return Err(FirestoreError::InvalidPath);
         }
 
+        Self::with_api_base(project_id, FIRESTORE_API_BASE)
+    }
+
+    #[cfg(test)]
+    fn with_api_base(project_id: String, api_base: &str) -> Result<Self, FirestoreError> {
+        if project_id.is_empty()
+            || !project_id
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+        {
+            return Err(FirestoreError::InvalidPath);
+        }
+        let parsed = Url::parse(api_base).map_err(|_| FirestoreError::InvalidPath)?;
+        if !matches!(parsed.scheme(), "http" | "https") || parsed.host_str().is_none() {
+            return Err(FirestoreError::InvalidPath);
+        }
         Ok(Self {
             client: Client::new(),
             project_id,
+            api_base: parsed,
         })
     }
 
@@ -64,8 +82,8 @@ impl FirestoreRestClient {
         }
 
         Ok(format!(
-            "{FIRESTORE_API_BASE}/projects/{}/databases/(default)/documents/{}",
-            self.project_id, collection
+            "{}/projects/{}/databases/(default)/documents/{}",
+            self.api_base.as_str().trim_end_matches('/'), self.project_id, collection
         ))
     }
 
@@ -207,8 +225,8 @@ impl FirestoreRestClient {
             return Err(FirestoreError::InvalidPath);
         }
         let url = format!(
-            "{FIRESTORE_API_BASE}/projects/{}/databases/(default)/documents:runQuery",
-            self.project_id
+            "{}/projects/{}/databases/(default)/documents:runQuery",
+            self.api_base.as_str().trim_end_matches('/'), self.project_id
         );
         let direction = if descending { "DESCENDING" } else { "ASCENDING" };
         let mut structured_query = serde_json::json!({
@@ -427,8 +445,8 @@ impl FirestoreRestClient {
             return Err(FirestoreError::InvalidPath);
         }
         let url = format!(
-            "{FIRESTORE_API_BASE}/projects/{}/databases/(default)/documents:commit",
-            self.project_id
+            "{}/projects/{}/databases/(default)/documents:commit",
+            self.api_base.as_str().trim_end_matches('/'), self.project_id
         );
         let body = serde_json::json!({
             "writes": [{
@@ -606,6 +624,9 @@ mod tests {
         valid_path_segment,
     };
     use serde_json::json;
+    use std::sync::{Arc, Mutex};
+    use axum::{Json, Router, extract::State, http::HeaderMap, routing::post};
+    use tokio::net::TcpListener;
 
     #[test]
     fn firestore_values_round_trip_nested_playlist_data() {
@@ -698,6 +719,64 @@ mod tests {
             url,
             "https://firestore.googleapis.com/v1/projects/musicddjason/databases/(default)/documents/playlists/user123"
         );
+    }
+
+    #[tokio::test]
+    async fn equality_query_forwards_the_callers_token_and_filter_to_firestore() {
+        type Captured = Arc<Mutex<Option<(Option<String>, serde_json::Value)>>>;
+        async fn capture(
+            State(captured): State<Captured>,
+            headers: HeaderMap,
+            Json(body): Json<serde_json::Value>,
+        ) -> Json<serde_json::Value> {
+            let authorization = headers.get("authorization")
+                .and_then(|value| value.to_str().ok())
+                .map(str::to_owned);
+            *captured.lock().expect("capture mutex") = Some((authorization, body));
+            Json(json!([{
+                "document": {
+                    "name": "projects/test-project/databases/(default)/documents/favorites/fav-1",
+                    "fields": { "uid": { "stringValue": "user-123" } }
+                }
+            }]))
+        }
+
+        let captured: Captured = Arc::new(Mutex::new(None));
+        let app = Router::new()
+            .route(
+                "/v1/projects/test-project/databases/(default)/documents:runQuery",
+                post(capture),
+            )
+            .with_state(captured.clone());
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind mock server");
+        let address = listener.local_addr().expect("mock server address");
+        tokio::spawn(async move {
+            axum::serve(listener, app).await.expect("mock server");
+        });
+
+        let client = FirestoreRestClient::with_api_base(
+            "test-project".to_string(),
+            &format!("http://{address}/v1"),
+        ).expect("mock Firestore client");
+        let documents = client.query_collection_equal_page(
+            "caller-firebase-id-token",
+            "favorites",
+            "uid",
+            "user-123",
+            25,
+            None,
+        ).await.expect("query should succeed");
+
+        assert_eq!(documents.len(), 1);
+        assert_eq!(
+            captured.lock().expect("capture mutex").as_ref().unwrap().0.as_deref(),
+            Some("Bearer caller-firebase-id-token")
+        );
+        let body = &captured.lock().expect("capture mutex").as_ref().unwrap().1;
+        assert_eq!(body["structuredQuery"]["from"][0]["collectionId"], "favorites");
+        assert_eq!(body["structuredQuery"]["where"]["fieldFilter"]["field"]["fieldPath"], "uid");
+        assert_eq!(body["structuredQuery"]["where"]["fieldFilter"]["value"]["stringValue"], "user-123");
+        assert_eq!(body["structuredQuery"]["limit"], 25);
     }
 
     #[test]
