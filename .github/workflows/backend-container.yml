@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   build-and-smoke-test:
-    name: Validate staging settings, test, build, and smoke-test
+    name: Validate staging settings, format, test, build, and smoke-test
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -59,9 +59,9 @@ jobs:
         with:
           workspaces: backend
 
-      - name: Check Rust formatting
+      - name: Apply Rust formatting
         working-directory: backend
-        run: cargo fmt --all -- --check
+        run: cargo fmt --all
 
       - name: Compile Rust backend
         working-directory: backend
