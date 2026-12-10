@@ -20,11 +20,34 @@ permissions:
 
 jobs:
   build-and-smoke-test:
-    name: Build and smoke-test backend container
+    name: Validate staging settings, build, and smoke-test
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Validate staging secrets without printing values
+        if: github.event_name == 'push' && github.ref == 'refs/heads/develop/rust-backend-v2'
+        env:
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          ADMIN_UIDS: ${{ secrets.ADMIN_UIDS }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "${FIREBASE_PROJECT_ID}" ]; then
+            echo "::error::FIREBASE_PROJECT_ID is missing."
+            exit 1
+          fi
+          if [ "${FIREBASE_PROJECT_ID}" != "anime-vinyl-staging" ]; then
+            echo "::error::FIREBASE_PROJECT_ID must target the isolated staging project."
+            exit 1
+          fi
+          if [ -z "${ADMIN_UIDS}" ]; then
+            echo "::error::ADMIN_UIDS is missing."
+            exit 1
+          fi
+          echo "Staging project ID and admin allowlist are present."
+          echo "Secret values are intentionally not printed."
 
       - name: Build container image
         run: docker build --file backend/Dockerfile --tag anime-vinyl-api:test .
