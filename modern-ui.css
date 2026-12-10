@@ -763,3 +763,12 @@ body.play-mode #viewPlay .plinth-wrapper {
   body.play-mode #viewPlay .btn.primary { width: 60px; height: 60px; }
 }
 
+/* Restore the original high-contrast play glyph on the primary control. */
+#viewPlay #playBtn {
+  color: var(--bg-dark);
+  -webkit-text-fill-color: var(--bg-dark);
+  font-family: inherit;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1;
+}
