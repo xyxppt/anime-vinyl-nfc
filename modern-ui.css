@@ -1341,3 +1341,101 @@ body.playing #viewPlay .tonearm {
   #viewHome #homeUserArea .dropdown-item,
   #viewPlay .dropdown-item { transition: none; }
 }
+
+/* === Member home hierarchy correction ===
+   Keep the heading and description above the action buttons and playlist grid.
+   The previous block layout placed ::after at the very bottom of the page. */
+#memberHome[hidden] {
+  display: none !important;
+}
+#memberHome:not([hidden]) {
+  display: flex !important;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  padding-top: 12px;
+}
+#memberHome::before {
+  content: "YOUR MUSIC LIBRARY";
+  order: -2;
+  display: block;
+  margin: 2px 0 9px;
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: .24em;
+}
+#memberHome::after {
+  content: "把喜歡的動畫，收藏成自己的聲音空間。";
+  order: -1;
+  display: block;
+  margin: 0 0 22px;
+  color: #f4f1ff;
+  font-size: clamp(21px, 5.8vw, 27px);
+  font-weight: 850;
+  line-height: 1.35;
+  letter-spacing: -.045em;
+}
+#memberHome .list-actions {
+  order: 0;
+  margin: 0 0 22px !important;
+  padding: 14px;
+  border: 1px solid rgba(205,190,255,.16);
+  border-radius: 20px;
+  background:
+    radial-gradient(ellipse at 100% 0%, rgba(182,154,255,.13), transparent 48%),
+    linear-gradient(145deg, rgba(29,30,48,.96), rgba(13,15,25,.96));
+  box-shadow: 0 16px 36px rgba(0,0,0,.22), inset 0 1px rgba(255,255,255,.045);
+}
+#memberHome .list-actions .btn-block {
+  min-width: 0;
+  min-height: 54px;
+  padding: 13px 14px;
+  border-radius: 14px;
+  font-size: 13px;
+}
+#memberHome .list-actions .btn-block.primary {
+  min-height: 62px;
+  font-size: 15px;
+  box-shadow: 0 10px 28px rgba(135,99,220,.3);
+}
+#memberHome #playlistGrid {
+  order: 1;
+  width: 100%;
+  gap: 12px;
+}
+#memberHome #playlistGrid > .playlist-card {
+  min-height: 132px;
+  padding: 16px;
+  border-radius: 18px;
+  background:
+    radial-gradient(circle at 88% 12%, rgba(182,154,255,.24), transparent 44%),
+    linear-gradient(145deg, #25263d 0%, #141624 72%);
+  border-color: rgba(205,190,255,.19);
+  box-shadow: 0 12px 28px rgba(0,0,0,.22), inset 0 1px rgba(255,255,255,.035);
+}
+#memberHome #playlistGrid > .playlist-card::before {
+  width: 108px;
+  height: 108px;
+  right: -24px;
+  top: -28px;
+  opacity: .85;
+}
+#memberHome #playlistGrid .pc-title {
+  font-size: 15px;
+}
+#memberHome #playlistGrid .pc-meta {
+  font-size: 11px;
+}
+@media (max-width: 560px) {
+  #memberHome:not([hidden]) { padding-top: 8px; }
+  #memberHome::after { margin-bottom: 18px; font-size: 22px; }
+  #memberHome .list-actions { padding: 11px; gap: 8px !important; }
+  #memberHome .list-actions .btn-block { padding: 12px 10px; font-size: 12px; }
+  #memberHome #playlistGrid { gap: 9px; }
+  #memberHome #playlistGrid > .playlist-card { min-height: 112px; padding: 12px; }
+}
+@media (max-width: 360px) {
+  #memberHome .list-actions { grid-template-columns: 1fr !important; }
+  #memberHome .list-actions .btn-block.primary { grid-column: auto; }
+}
