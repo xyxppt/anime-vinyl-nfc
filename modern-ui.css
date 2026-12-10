@@ -798,3 +798,108 @@ body {
   box-shadow: 0 0 20px var(--accent-dim), inset 0 1px 2px rgba(255,255,255,.5);
   transition: background-color .2s ease, border-color .2s ease, box-shadow .2s ease, transform .2s ease;
 }
+
+
+/* === Member home refinement: clearer personal music-library dashboard ===
+   CSS-only presentation update. Existing buttons, playlist links and data rendering stay unchanged.
+*/
+#memberHome {
+  display:flex;
+  flex-direction:column;
+  gap:0;
+  padding:12px 0 28px;
+}
+#memberHome::before {
+  content:"YOUR ANIME SOUNDTRACK\\A把喜歡的動畫，收藏成自己的聲音空間。";
+  display:block;
+  white-space:pre-line;
+  margin:0 0 22px;
+  padding:22px 20px 20px;
+  border:1px solid rgba(190,166,255,.18);
+  border-radius:22px;
+  background:
+    radial-gradient(circle at 88% 12%,rgba(182,154,255,.18),transparent 38%),
+    linear-gradient(135deg,rgba(35,32,55,.92),rgba(15,17,27,.94));
+  color:#aaa8c0;
+  font-size:13px;
+  line-height:1.8;
+  letter-spacing:.015em;
+  box-shadow:0 16px 34px rgba(0,0,0,.18);
+}
+#memberHome::first-line {
+  color:#cbbaff;
+  font-size:10px;
+  font-weight:900;
+  letter-spacing:.24em;
+}
+#memberHome::after { content:none; }
+#memberHome .list-actions {
+  display:grid!important;
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  gap:10px!important;
+  margin:0 0 24px!important;
+}
+#memberHome .list-actions .btn-block {
+  display:flex;
+  align-items:center;
+  justify-content:flex-start;
+  min-width:0;
+  min-height:64px;
+  padding:14px 15px;
+  border-radius:17px;
+  text-align:left;
+  font-size:13px;
+  font-weight:750;
+  line-height:1.45;
+  white-space:normal;
+}
+#memberHome .list-actions .btn-block.primary {
+  grid-column:1/-1;
+  min-height:76px;
+  padding:18px 20px;
+  font-size:16px;
+  box-shadow:0 12px 30px var(--accent-dim),inset 0 1px rgba(255,255,255,.42);
+}
+#memberHome .list-actions .btn-block:not(.primary) {
+  background:linear-gradient(145deg,rgba(255,255,255,.075),rgba(255,255,255,.025));
+}
+#memberHome .playlist-grid {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:12px;
+  margin-top:0;
+}
+#memberHome .playlist-grid::before {
+  content:"我的歌單";
+  grid-column:1/-1;
+  margin:0 0 1px;
+  color:#f0edff;
+  font-size:18px;
+  font-weight:850;
+  letter-spacing:-.035em;
+}
+#memberHome .playlist-card {
+  min-height:138px;
+  padding:16px;
+  border-radius:18px;
+}
+#memberHome .playlist-card:focus-visible,
+#memberHome .list-actions .btn-block:focus-visible {
+  outline:2px solid var(--accent);
+  outline-offset:3px;
+}
+@media (min-width:700px) {
+  #memberHome { max-width:860px; margin:0 auto; }
+  #memberHome::before { padding:28px 30px 26px; font-size:14px; }
+  #memberHome .list-actions { grid-template-columns:repeat(3,minmax(0,1fr))!important; }
+  #memberHome .list-actions .btn-block.primary {
+    grid-column:auto;
+    min-height:76px;
+  }
+  #memberHome .playlist-grid { grid-template-columns:repeat(3,minmax(0,1fr));gap:15px; }
+}
+@media (max-width:380px) {
+  #memberHome .list-actions { gap:8px!important; }
+  #memberHome .list-actions .btn-block { padding:12px 11px;font-size:12px; }
+  #memberHome .playlist-card { min-height:124px;padding:13px; }
+}
