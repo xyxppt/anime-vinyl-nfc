@@ -438,3 +438,69 @@ body.playing #viewPlay .tonearm {
     max-width: 320px;
   }
 }
+
+
+/* === Restore the original player composition with only subtle sizing changes === */
+#viewPlay .plinth-wrapper {
+  width: min(85vw, 340px);
+  max-width: 340px;
+  aspect-ratio: 1;
+  margin: 8px auto 2px;
+  filter: drop-shadow(0 22px 32px rgba(0,0,0,.28));
+}
+#viewPlay .plinth {
+  overflow: visible;
+}
+#viewPlay .vinyl {
+  inset: 18px;
+}
+#viewPlay .tonearm {
+  top: 8%;
+  right: 10%;
+  width: 0;
+  height: 55%;
+  transform-origin: 0 0;
+  transform: rotate(-16deg);
+  overflow: visible;
+}
+body.playing #viewPlay .tonearm {
+  transform: rotate(-31deg);
+}
+#viewPlay .arm-base {
+  top: -14px;
+  left: -14px;
+  width: 28px;
+  height: 28px;
+}
+#viewPlay .arm-rod {
+  top: 0;
+  left: -3px;
+  width: 6px;
+  height: 100%;
+}
+#viewPlay .arm-head {
+  bottom: -13px;
+  left: -9px;
+  width: 18px;
+  height: 27px;
+}
+/* Restore the original decorative wave/equalizer beneath the record. */
+#viewPlay .eq {
+  display: flex !important;
+  align-items: flex-end;
+  justify-content: center;
+  width: 100%;
+  max-width: 330px;
+  height: 34px;
+  margin: 0;
+  gap: 3px;
+}
+#viewPlay .eq i {
+  display: block;
+}
+@media (max-width: 560px) {
+  #viewPlay .plinth-wrapper {
+    width: min(85vw, 320px);
+    max-width: 320px;
+  }
+}
