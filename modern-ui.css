@@ -254,14 +254,12 @@ select:focus {
   color: #100d1b;
 }
 
-#bg-fx,
-#bg-base {
-  display: none !important;
-}
-
-body.play-mode #bg-base {
-  display: none !important;
-}
+/* 動態背景預設不顯示；使用者仍可透過原有外觀面板啟用既有氛圍效果。 */
+#bg-fx { display: none; }
+body.atm-rain #bg-fx,
+body.atm-sakura #bg-fx,
+body.atm-cyberpunk #bg-fx,
+body.atm-crt #bg-fx { display: block !important; }
 
 @media (hover: hover) and (pointer: fine) {
   .playlist-card:hover {
