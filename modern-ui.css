@@ -787,3 +787,14 @@ html {
 body {
   background: radial-gradient(circle at 50% 0%, #1a1c29 0%, var(--bg-dark) 70%);
 }
+
+
+/* Let the main playback button follow the active anime accent color. */
+#viewPlay #playBtn {
+  color: var(--bg-dark);
+  -webkit-text-fill-color: var(--bg-dark);
+  background: var(--accent);
+  border-color: var(--accent);
+  box-shadow: 0 0 20px var(--accent-dim), inset 0 1px 2px rgba(255,255,255,.5);
+  transition: background-color .2s ease, border-color .2s ease, box-shadow .2s ease, transform .2s ease;
+}
