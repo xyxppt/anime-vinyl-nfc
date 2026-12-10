@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # Optional real Firebase Staging smoke test.
-# Requires a dedicated, non-admin staging-only Firebase Auth account.
+# Uses the existing staging administrator account configured in ADMIN_UIDS.
 # Never print the API key, password, or Firebase ID token.
 
 : "${FIREBASE_PROJECT_ID:=anime-vinyl-staging}"
@@ -74,10 +74,11 @@ jq -e '
 ' <<<"$ME_RESPONSE" >/dev/null
 
 TEST_UID="$(jq -r '.uid' <<<"$ME_RESPONSE")"
-if tr ',' '\n' <<<"$ADMIN_UIDS" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | grep -Fxq "$TEST_UID"; then
-  echo "ERROR: staging integration account must not be an administrator."
+if ! tr ',' '\n' <<<"$ADMIN_UIDS" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | grep -Fxq "$TEST_UID"; then
+  echo "ERROR: signed-in staging account UID does not match the configured ADMIN_UIDS."
   exit 1
 fi
+jq -e '.admin == true' <<<"$ME_RESPONSE" >/dev/null
 
 MOVIES_RESPONSE="$(curl --silent --show-error --fail \
   --header "Authorization: Bearer $ID_TOKEN" \
@@ -87,10 +88,10 @@ jq -e 'type == "array"' <<<"$MOVIES_RESPONSE" >/dev/null
 REPORTS_STATUS="$(curl --silent --output /dev/null --write-out '%{http_code}' \
   --header "Authorization: Bearer $ID_TOKEN" \
   "$BASE_URL/api/v1/reports?limit=1")"
-if [[ "$REPORTS_STATUS" != "403" ]]; then
-  echo "ERROR: expected non-admin reports access to return 403; got $REPORTS_STATUS."
+if [[ "$REPORTS_STATUS" != "200" ]]; then
+  echo "ERROR: expected staging admin reports access to return 200; got $REPORTS_STATUS."
   exit 1
 fi
 
 unset ID_TOKEN ME_RESPONSE MOVIES_RESPONSE
-echo "PASS: Firebase Auth sign-in, verified /me, Firestore-backed public movies read, and non-admin reports denial."
+echo "PASS: Firebase Auth sign-in, verified admin /me, Firestore-backed public movies read, and admin reports access."
