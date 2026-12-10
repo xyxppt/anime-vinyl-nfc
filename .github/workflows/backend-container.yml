@@ -112,3 +112,13 @@ jobs:
             and .firebase_auth_configured == true
             and .firestore_configured == true
           '
+
+      - name: Verify real Firebase Staging API with a dedicated test account
+        if: github.event_name == 'push' && github.ref == 'refs/heads/develop/rust-backend-v2'
+        env:
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          ADMIN_UIDS: ${{ secrets.ADMIN_UIDS }}
+          FIREBASE_WEB_API_KEY: ${{ secrets.FIREBASE_WEB_API_KEY }}
+          FIREBASE_TEST_EMAIL: ${{ secrets.FIREBASE_TEST_EMAIL }}
+          FIREBASE_TEST_PASSWORD: ${{ secrets.FIREBASE_TEST_PASSWORD }}
+        run: bash scripts/staging-api-smoke.sh
