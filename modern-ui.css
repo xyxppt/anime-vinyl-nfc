@@ -1612,3 +1612,127 @@ body.playing #viewPlay .tonearm {
   #viewExplore #exploreGrid .hist-cover { width: 42px; height: 42px; flex-basis: 42px; }
   #viewExplore #exploreGrid .icon-btn { width: 30px; height: 30px; flex-basis: 30px; }
 }
+
+/* === NFC Writer: mobile-only guided setup === */
+/* Phone-first presentation only. NFC detection and write handlers remain untouched. */
+@media (max-width: 560px) {
+  #viewNfc .edit-wrap {
+    width: 100%;
+    max-width: none;
+    gap: 0;
+  }
+  #viewNfc .edit-topbar {
+    min-height: 58px;
+    margin: 0 0 17px;
+    padding: 4px 0 13px;
+    border-bottom: 1px solid var(--modern-border);
+    align-items: center;
+  }
+  #viewNfc .edit-topbar .back-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    padding: 7px 11px !important;
+    border: 1px solid var(--modern-border);
+    border-radius: 999px;
+    background: rgba(255,255,255,.05);
+    color: #ded5fa;
+    font-size: 11px;
+    font-weight: 750;
+  }
+  #viewNfc .edit-topbar h1 {
+    margin: 0;
+    color: #f7f3ff;
+    font-size: 22px;
+    font-weight: 900;
+    letter-spacing: -.05em;
+  }
+  #viewNfc #nfcSupported {
+    gap: 13px !important;
+    margin-top: 0 !important;
+  }
+  #viewNfc #nfcSupported > .share-box {
+    position: relative;
+    overflow: hidden;
+    padding: 20px 17px 18px;
+    border: 1px solid rgba(205,190,255,.2);
+    border-radius: 20px;
+    background:
+      radial-gradient(ellipse at 100% 0%, rgba(182,154,255,.2), transparent 55%),
+      linear-gradient(145deg, rgba(34,32,54,.98), rgba(15,17,29,.99));
+    box-shadow: 0 14px 32px rgba(0,0,0,.22), inset 0 1px rgba(255,255,255,.05);
+  }
+  #viewNfc #nfcSupported > .share-box::before {
+    content: "NFC SETUP";
+    display: block;
+    margin-bottom: 9px;
+    color: var(--accent);
+    font-size: 9px;
+    font-weight: 900;
+    letter-spacing: .22em;
+  }
+  #viewNfc #nfcStatusText {
+    margin: 0;
+    font-size: 15px !important;
+    line-height: 1.65;
+    font-weight: 800 !important;
+  }
+  #viewNfc #nfcSupported .share-info {
+    margin-top: 9px !important;
+    color: #b7b3c9;
+    font-size: 12px;
+    line-height: 1.75;
+  }
+  #viewNfc #nfcSupported .field {
+    display: block;
+    margin: 2px 0 0;
+    padding: 16px;
+    border: 1px solid var(--modern-border);
+    border-radius: 18px;
+    background: rgba(255,255,255,.035);
+  }
+  #viewNfc #nfcSupported .field > span {
+    display: block;
+    margin: 0 0 10px;
+    color: #e8e2f8;
+    font-size: 13px;
+    font-weight: 800;
+  }
+  #viewNfc #nfcPlaylistSelect {
+    display: block;
+    width: 100%;
+    min-height: 52px;
+    padding: 12px 14px !important;
+    border: 1px solid rgba(205,190,255,.22) !important;
+    border-radius: 13px !important;
+    background: #171827 !important;
+    color: #f4f1ff !important;
+    font-size: 14px !important;
+  }
+  #viewNfc #executeNfcWriteBtn {
+    min-height: 58px;
+    margin-top: 1px !important;
+    padding: 14px 18px !important;
+    border-radius: 16px;
+    font-size: 16px !important;
+    font-weight: 850;
+    box-shadow: 0 12px 28px rgba(135,99,220,.24);
+  }
+  #viewNfc #nfcUnsupported {
+    margin-top: 8px !important;
+    padding: 23px 18px;
+    border: 1px solid rgba(255,150,160,.2);
+    border-radius: 20px;
+    background: linear-gradient(145deg, rgba(48,28,39,.7), rgba(20,17,28,.96));
+  }
+  #viewNfc #nfcUnsupported p {
+    margin: 0 0 20px !important;
+    font-size: 13px !important;
+    line-height: 1.8 !important;
+  }
+  #viewNfc #nfcUnsupported .btn-block {
+    min-height: 52px;
+    padding: 14px;
+    border-radius: 14px;
+  }
+}
