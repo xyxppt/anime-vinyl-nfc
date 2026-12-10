@@ -8,6 +8,8 @@ on:
       - "backend/**"
       - ".dockerignore"
       - ".github/workflows/backend-container.yml"
+      - "scripts/**"
+      - "tests/STAGING_API_SMOKE.md"
   pull_request:
     paths:
       - "backend/**"
