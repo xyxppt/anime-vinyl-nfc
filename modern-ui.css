@@ -1041,3 +1041,176 @@ body {
   #memberHome::before { padding:17px 14px 0; }
   #memberHome .list-actions { padding:0 14px 14px; }
 }
+
+
+/* === Member library refinement: playlists and listening history === */
+/* Scope this pass to the member library only; Explore and player layouts stay untouched. */
+#memberHome #playlistGrid {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:12px;
+  margin-top:14px;
+}
+#memberHome #playlistGrid::before {
+  content:"我的歌單";
+  grid-column:1 / -1;
+  display:block;
+  margin:0 0 1px;
+  color:var(--text-main);
+  font-size:16px;
+  font-weight:850;
+  letter-spacing:.01em;
+}
+#memberHome #playlistGrid > .playlist-card {
+  display:flex;
+  flex-direction:row;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  min-width:0;
+  min-height:112px;
+  padding:15px;
+  border:1px solid rgba(205,190,255,.16);
+  border-radius:17px;
+  background:
+    radial-gradient(circle at 92% 12%,rgba(169,139,255,.17),transparent 44%),
+    linear-gradient(145deg,rgba(35,36,57,.96),rgba(15,17,28,.98));
+  box-shadow:0 9px 22px rgba(0,0,0,.16);
+}
+#memberHome #playlistGrid > .playlist-card::before {
+  width:76px;
+  height:76px;
+  right:-22px;
+  top:-25px;
+  opacity:.72;
+}
+#memberHome #playlistGrid > .playlist-card::after {
+  content:none;
+  display:none;
+}
+#memberHome #playlistGrid .pc-info {
+  flex:1 1 auto;
+  min-width:0;
+  gap:8px;
+}
+#memberHome #playlistGrid .pc-title {
+  display:-webkit-box;
+  overflow:hidden;
+  -webkit-box-orient:vertical;
+  -webkit-line-clamp:2;
+  line-height:1.4;
+  overflow-wrap:anywhere;
+  font-size:14px;
+  font-weight:800;
+}
+#memberHome #playlistGrid .pc-meta {
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  font-size:11px;
+}
+#memberHome #playlistGrid .pc-arrow {
+  display:grid;
+  place-items:center;
+  flex:0 0 28px;
+  width:28px;
+  height:28px;
+  border:1px solid rgba(205,190,255,.18);
+  border-radius:50%;
+  background:rgba(255,255,255,.045);
+  font-size:13px;
+}
+#memberHome #playlistGrid > .playlist-card:focus-visible {
+  outline:2px solid var(--accent);
+  outline-offset:3px;
+}
+#historySection {
+  margin-top:22px;
+  padding:18px;
+  border:1px solid rgba(205,190,255,.13);
+  border-radius:20px;
+  background:linear-gradient(145deg,rgba(24,25,40,.72),rgba(12,13,21,.62));
+}
+#historySection .section-title {
+  margin:0 0 13px;
+  font-size:15px;
+  font-weight:850;
+}
+#historySection #historyList {
+  display:flex;
+  flex-direction:column;
+  gap:9px;
+}
+#historySection #historyList > .playlist-card {
+  display:flex;
+  flex-direction:row;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  min-width:0;
+  min-height:72px;
+  padding:10px 11px;
+  border:1px solid rgba(205,190,255,.12);
+  border-radius:14px;
+  background:rgba(255,255,255,.025);
+  box-shadow:none;
+}
+#historySection #historyList > .playlist-card::before,
+#historySection #historyList > .playlist-card::after {
+  content:none;
+  display:none;
+}
+#historySection #historyList .pc-left {
+  display:flex;
+  flex:1 1 auto;
+  align-items:center;
+  gap:11px;
+  min-width:0;
+  text-decoration:none;
+  color:inherit;
+}
+#historySection #historyList .hist-cover {
+  display:block;
+  width:48px;
+  height:48px;
+  flex:0 0 48px;
+  border-radius:11px;
+}
+#historySection #historyList .pc-info {
+  display:flex;
+  flex:1 1 auto;
+  flex-direction:column;
+  min-width:0;
+  gap:5px;
+}
+#historySection #historyList .pc-title {
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  font-size:13px;
+}
+#historySection #historyList .pc-meta {
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  font-size:10px;
+}
+#historySection #historyList .icon-btn {
+  flex:0 0 34px;
+  width:34px;
+  height:34px;
+  border-radius:10px;
+}
+@media (max-width:560px) {
+  #memberHome #playlistGrid { gap:9px; }
+  #memberHome #playlistGrid > .playlist-card {
+    min-height:104px;
+    padding:12px;
+    border-radius:15px;
+  }
+  #memberHome #playlistGrid .pc-title { font-size:13px; }
+  #historySection { margin-top:18px; padding:14px; }
+}
+@media (max-width:360px) {
+  #memberHome #playlistGrid { grid-template-columns:1fr; }
+}
