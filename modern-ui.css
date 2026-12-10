@@ -1225,5 +1225,5 @@ body {
   transition: transform .8s cubic-bezier(.34, 1.15, .5, 1);
 }
 body.playing #viewPlay .tonearm {
-  transform: rotate(24deg);
+  transform: rotate(20deg);
 }
