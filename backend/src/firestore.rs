@@ -767,11 +767,16 @@ mod tests {
         ).await.expect("query should succeed");
 
         assert_eq!(documents.len(), 1);
+        let captured_request = captured
+            .lock()
+            .expect("capture mutex")
+            .clone()
+            .expect("mock Firestore request should be captured");
         assert_eq!(
-            captured.lock().expect("capture mutex").as_ref().unwrap().0.as_deref(),
+            captured_request.0.as_deref(),
             Some("Bearer caller-firebase-id-token")
         );
-        let body = &captured.lock().expect("capture mutex").as_ref().unwrap().1;
+        let body = &captured_request.1;
         assert_eq!(body["structuredQuery"]["from"][0]["collectionId"], "favorites");
         assert_eq!(body["structuredQuery"]["where"]["fieldFilter"]["field"]["fieldPath"], "uid");
         assert_eq!(body["structuredQuery"]["where"]["fieldFilter"]["value"]["stringValue"], "user-123");
