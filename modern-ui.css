@@ -903,3 +903,141 @@ body {
   #memberHome .list-actions .btn-block { padding:12px 11px;font-size:12px; }
   #memberHome .playlist-card { min-height:124px;padding:13px; }
 }
+
+
+/* === Corrective pass: preserve hidden states and restore Explore row layout === */
+/* The member container must obey the HTML hidden attribute; otherwise display:flex can override it. */
+#memberHome[hidden] { display:none !important; }
+#memberHome:not([hidden]) {
+  display:block;
+  width:100%;
+  max-width:860px;
+  margin-left:auto;
+  margin-right:auto;
+}
+#memberHome::before {
+  content:"YOUR ANIME SOUNDTRACK";
+  display:block;
+  margin:0 0 8px;
+  padding:20px 20px 0;
+  border:1px solid rgba(190,166,255,.18);
+  border-bottom:0;
+  border-radius:22px 22px 0 0;
+  background:
+    radial-gradient(circle at 88% 12%,rgba(182,154,255,.18),transparent 38%),
+    linear-gradient(135deg,rgba(35,32,55,.92),rgba(15,17,27,.94));
+  color:#cbbaff;
+  font-size:10px;
+  font-weight:900;
+  letter-spacing:.24em;
+  box-shadow:0 16px 34px rgba(0,0,0,.12);
+}
+#memberHome .list-actions {
+  margin:0 0 24px!important;
+  padding:0 20px 20px;
+  border:1px solid rgba(190,166,255,.18);
+  border-top:0;
+  border-radius:0 0 22px 22px;
+  background:linear-gradient(135deg,rgba(35,32,55,.92),rgba(15,17,27,.94));
+  box-shadow:0 16px 34px rgba(0,0,0,.18);
+}
+#memberHome .list-actions::before {
+  content:"把喜歡的動畫，收藏成自己的聲音空間。";
+  grid-column:1/-1;
+  display:block;
+  margin:0 0 8px;
+  color:#aaa8c0;
+  font-size:13px;
+  line-height:1.7;
+}
+#memberHome .playlist-grid::before { display:block; }
+
+/* Explore items are horizontal rows, not the large dashboard tiles. */
+#viewExplore #exploreGrid {
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+  width:100%;
+}
+#viewExplore #exploreGrid > .playlist-card {
+  display:flex;
+  flex-direction:row;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  width:100%;
+  min-height:82px;
+  padding:12px 14px;
+  border-radius:15px;
+  text-align:left;
+}
+#viewExplore #exploreGrid > .playlist-card::before,
+#viewExplore #exploreGrid > .playlist-card::after {
+  content:none;
+  display:none;
+}
+#viewExplore #exploreGrid .pc-left {
+  display:flex;
+  flex:1 1 auto;
+  align-items:center;
+  gap:12px;
+  min-width:0;
+  text-decoration:none;
+  color:inherit;
+}
+#viewExplore #exploreGrid .hist-cover {
+  display:block;
+  width:48px;
+  height:48px;
+  flex:0 0 48px;
+  border-radius:11px;
+}
+#viewExplore #exploreGrid .pc-info {
+  display:flex;
+  flex:1 1 auto;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:5px;
+  min-width:0;
+}
+#viewExplore #exploreGrid .pc-title {
+  max-width:100%;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  font-size:14px;
+}
+#viewExplore #exploreGrid .pc-meta {
+  max-width:100%;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  font-size:11px;
+}
+#viewExplore #exploreGrid > .playlist-card > div:last-child {
+  display:flex;
+  flex:0 0 auto;
+  align-items:center;
+  gap:6px;
+}
+#viewExplore #exploreGrid .icon-btn {
+  width:36px;
+  height:36px;
+  flex:0 0 36px;
+  border-radius:11px;
+}
+#viewExplore .explore-guest-wrapper {
+  position:relative;
+  width:100%;
+}
+#viewExplore .explore-login-overlay {
+  margin:-34px auto 20px;
+  width:min(92%,480px);
+}
+@media (max-width:380px) {
+  #viewExplore #exploreGrid > .playlist-card { gap:8px;padding:10px; }
+  #viewExplore #exploreGrid .hist-cover { width:42px;height:42px;flex-basis:42px; }
+  #viewExplore #exploreGrid .icon-btn { width:32px;height:32px;flex-basis:32px; }
+  #memberHome::before { padding:17px 14px 0; }
+  #memberHome .list-actions { padding:0 14px 14px; }
+}
