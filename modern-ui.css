@@ -236,6 +236,9 @@ select:focus {
   box-shadow: 0 0 0 2px rgba(255,255,255,.16), 0 0 0 9px rgba(0,0,0,.55), 0 0 22px var(--accent-dim);
 }
 
+/* Balanced 預設：不啟用音訊頻譜，保留黑膠播放旋轉。 */
+#viewPlay .eq { display: none !important; }
+
 #viewPlay .title {
   letter-spacing: -.025em;
   text-shadow: none;
