@@ -1227,3 +1227,117 @@ body {
 body.playing #viewPlay .tonearm {
   transform: rotate(20deg);
 }
+
+
+/* === Account menu refinement: clearer profile identity and safer actions === */
+/* Presentation only: preserve the existing Firebase auth and account actions. */
+#viewHome #homeUserArea .user-profile > img {
+  width: 42px;
+  height: 42px;
+  border: 2px solid var(--accent);
+  box-shadow: 0 0 0 4px rgba(182,154,255,.09), 0 5px 16px rgba(0,0,0,.28);
+}
+#viewHome #homeUserArea .user-dropdown,
+#viewPlay .user-dropdown {
+  top: calc(100% + 10px);
+  right: 0;
+  width: min(290px, calc(100vw - 28px));
+  padding: 6px;
+  gap: 3px;
+  border: 1px solid rgba(205,190,255,.2);
+  border-radius: 19px;
+  background:
+    radial-gradient(ellipse at 100% 0%,rgba(182,154,255,.13),transparent 45%),
+    rgba(18,19,31,.98);
+  box-shadow: 0 20px 55px rgba(0,0,0,.48), inset 0 1px rgba(255,255,255,.055);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+#viewHome #homeUserArea .user-dropdown[hidden],
+#viewPlay .user-dropdown[hidden] {
+  display: none !important;
+}
+#viewHome #homeUserArea .dropdown-header,
+#viewPlay .dropdown-header {
+  position: relative;
+  gap: 7px;
+  margin-bottom: 3px;
+  padding: 16px 14px 15px;
+  border: 0;
+  border-radius: 13px;
+  background: rgba(255,255,255,.045);
+}
+#viewHome #homeUserArea .dropdown-header::before,
+#viewPlay .dropdown-header::before {
+  content: "SIGNED IN";
+  display: block;
+  margin-bottom: 2px;
+  color: var(--accent);
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: .2em;
+}
+#viewHome #homeUserArea .dropdown-header span:first-child,
+#viewPlay .dropdown-header span:first-child {
+  color: #f5f1ff;
+  font-size: 14px;
+  font-weight: 850;
+  line-height: 1.4;
+}
+#viewHome #homeUserArea .dropdown-header .text-muted {
+  color: #aaa8c0;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+#viewHome #homeUserArea .dropdown-item,
+#viewPlay .dropdown-item {
+  min-height: 46px;
+  padding: 12px 14px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  color: #e9e5f7;
+  font-size: 13px;
+  font-weight: 700;
+  transition: background-color .16s ease,border-color .16s ease,transform .16s ease;
+}
+#viewHome #homeUserArea .dropdown-item:not(.danger)::before,
+#viewPlay .dropdown-item:not(.danger)::before {
+  content: "↪";
+  display: inline-block;
+  width: 24px;
+  color: var(--accent);
+  font-size: 16px;
+  vertical-align: -1px;
+}
+#viewHome #homeUserArea .dropdown-item.danger {
+  margin-top: 3px;
+  border-top: 1px solid rgba(255,255,255,.07);
+  border-radius: 10px;
+  color: #ff9caa;
+}
+#viewHome #homeUserArea .dropdown-item.danger::before {
+  content: "!";
+  display: inline-grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  margin-right: 5px;
+  border: 1px solid rgba(255,156,170,.42);
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 900;
+}
+#viewHome #homeUserArea .dropdown-item.danger:active {
+  background: rgba(255,100,125,.1);
+}
+@media (max-width: 560px) {
+  #viewHome #homeUserArea .user-profile > img { width: 40px; height: 40px; }
+  #viewHome #homeUserArea .user-dropdown,
+  #viewPlay .user-dropdown { width: min(280px, calc(100vw - 26px)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #viewHome #homeUserArea .dropdown-item,
+  #viewPlay .dropdown-item { transition: none; }
+}
