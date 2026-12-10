@@ -772,3 +772,18 @@ body.play-mode #viewPlay .plinth-wrapper {
   font-weight: 700;
   line-height: 1;
 }
+
+
+/* === Restore the original adaptive dark background ===
+   Match the original v1 radial background instead of forcing a purple-tinted layer.
+   Keep the existing atmosphere modes and user-selectable theme accents intact.
+*/
+:root {
+  --bg-dark: #050508;
+}
+html {
+  background: var(--bg-dark);
+}
+body {
+  background: radial-gradient(circle at 50% 0%, #1a1c29 0%, var(--bg-dark) 70%);
+}
