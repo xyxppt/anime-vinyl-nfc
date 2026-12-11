@@ -1736,3 +1736,224 @@ body.playing #viewPlay .tonearm {
     border-radius: 14px;
   }
 }
+
+/* === Playlist editor: mobile-first compact song cards === */
+/* Only affects the phone layout; editor fields and event handlers are unchanged. */
+@media (max-width: 560px) {
+  #viewEdit .edit-wrap {
+    width: 100%;
+    max-width: none;
+    gap: 13px;
+    padding-bottom: calc(28px + env(safe-area-inset-bottom));
+  }
+  #viewEdit .edit-topbar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    min-height: 54px;
+    margin: -12px -13px 2px;
+    padding: 10px 13px;
+    border-bottom: 1px solid rgba(205,190,255,.16);
+    background: rgba(8,9,16,.94);
+    backdrop-filter: blur(14px);
+  }
+  #viewEdit .edit-topbar .back-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    padding: 7px 10px !important;
+    border: 1px solid var(--modern-border);
+    border-radius: 999px;
+    background: rgba(255,255,255,.045);
+    color: #ded5fa;
+    font-size: 11px;
+    font-weight: 750;
+  }
+  #viewEdit .edit-header-right {
+    gap: 7px;
+  }
+  #viewEdit #saveStatus {
+    max-width: 76px;
+    overflow: hidden;
+    color: #bcb4d2;
+    font-size: 10px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  #viewEdit #saveBtn {
+    min-width: 58px;
+    min-height: 38px;
+    padding: 8px 14px;
+    border-radius: 12px;
+    font-size: 13px;
+  }
+  #viewEdit #deleteEditBtn {
+    width: 38px;
+    height: 38px;
+    margin-left: 0 !important;
+    border-radius: 12px;
+  }
+  #viewEdit > .edit-wrap > .field:first-of-type {
+    margin-top: 2px !important;
+    padding: 15px;
+    border: 1px solid var(--modern-border);
+    border-radius: 17px;
+    background: rgba(255,255,255,.035);
+  }
+  #viewEdit #playlistName {
+    min-height: 48px;
+    border-radius: 12px !important;
+    font-size: 16px;
+  }
+  #viewEdit #playlistIsPublic {
+    min-height: 54px;
+    margin: 0 !important;
+    padding: 12px 14px;
+    border: 1px solid var(--modern-border);
+    border-radius: 14px;
+    background: rgba(255,255,255,.035);
+  }
+  #viewEdit #playlistIsPublic input {
+    flex: 0 0 19px;
+    width: 19px !important;
+    height: 19px !important;
+  }
+  #viewEdit #playlistIsPublic span {
+    color: #e6e0f5 !important;
+    font-size: 13px !important;
+    font-weight: 750;
+    line-height: 1.5;
+  }
+  #viewEdit #publicNickWrap {
+    padding: 13px;
+    border: 1px solid rgba(182,154,255,.18);
+    border-radius: 15px;
+    background: rgba(182,154,255,.055);
+  }
+  #viewEdit #publicNickWrap .field input {
+    min-height: 46px;
+  }
+  #viewEdit #publicNickWrap .share-info {
+    font-size: 11px;
+    line-height: 1.7;
+  }
+  #viewEdit #songEditorList {
+    gap: 12px;
+  }
+  #viewEdit .song-card {
+    gap: 12px;
+    padding: 13px;
+    border: 1px solid rgba(205,190,255,.17);
+    border-radius: 18px;
+    background:
+      radial-gradient(ellipse at 100% 0%, rgba(182,154,255,.09), transparent 48%),
+      linear-gradient(145deg, rgba(27,28,45,.98), rgba(14,16,27,.98));
+    box-shadow: 0 12px 28px rgba(0,0,0,.2), inset 0 1px rgba(255,255,255,.035);
+  }
+  #viewEdit .song-card-head {
+    min-height: 38px;
+  }
+  #viewEdit .song-num {
+    min-width: 38px;
+    padding: 6px 11px;
+    text-align: center;
+    font-size: 12px;
+  }
+  #viewEdit .song-card-tools {
+    gap: 6px;
+  }
+  #viewEdit .song-card-tools .icon-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 11px;
+  }
+  #viewEdit .song-body {
+    display: grid;
+    grid-template-columns: 82px minmax(0,1fr);
+    align-items: start;
+    gap: 11px;
+  }
+  #viewEdit .cover-preview {
+    width: 82px;
+    height: 82px;
+    border-radius: 13px;
+    background-color: rgba(0,0,0,.35);
+    background-size: cover;
+    border: 1px solid rgba(205,190,255,.16);
+    font-size: 10px;
+  }
+  #viewEdit .song-fields {
+    grid-template-columns: minmax(0,1fr);
+    gap: 9px;
+  }
+  #viewEdit .field-sm {
+    gap: 5px;
+  }
+  #viewEdit .field-sm > span {
+    font-size: 10px;
+    font-weight: 700;
+  }
+  #viewEdit .field-sm input {
+    width: 100%;
+    min-height: 43px;
+    padding: 10px 11px;
+    border-radius: 10px;
+    font-size: 16px;
+  }
+  #viewEdit .field-sm.full {
+    grid-column: auto;
+  }
+  #viewEdit #addSongBtn {
+    min-height: 52px;
+    border: 1px dashed rgba(190,164,255,.42);
+    border-radius: 15px;
+    background: rgba(182,154,255,.055);
+    color: #d8caff;
+    font-size: 14px;
+    font-weight: 800;
+  }
+  #viewEdit .actions {
+    display: grid;
+    grid-template-columns: 1fr 1.25fr;
+    gap: 9px;
+    margin-top: 8px !important;
+    padding-top: 15px !important;
+  }
+  #viewEdit .actions .btn-block {
+    min-height: 52px;
+    padding: 12px 9px;
+    border-radius: 14px;
+    font-size: 12px;
+    letter-spacing: 0;
+  }
+  #viewEdit #shareBox {
+    padding: 14px;
+    border-radius: 17px;
+  }
+  #viewEdit #shareUrl {
+    min-height: 86px;
+    overflow-wrap: anywhere;
+    font-size: 12px;
+  }
+  #viewEdit #copyBtn {
+    min-height: 48px;
+    border-radius: 13px;
+    font-size: 14px;
+  }
+}
+@media (max-width: 380px) {
+  #viewEdit .song-body {
+    grid-template-columns: 68px minmax(0,1fr);
+    gap: 9px;
+  }
+  #viewEdit .cover-preview {
+    width: 68px;
+    height: 68px;
+  }
+  #viewEdit .song-card {
+    padding: 11px;
+  }
+  #viewEdit .actions {
+    grid-template-columns: 1fr;
+  }
+}
