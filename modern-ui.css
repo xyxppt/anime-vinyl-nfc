@@ -1957,3 +1957,319 @@ body.playing #viewPlay .tonearm {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* === Anime Poster: phone-first layout === */
+/* Mobile-only styling. Poster data, navigation, forms and event handlers are unchanged. */
+@media (max-width: 560px) {
+  #viewPoster {
+    min-height: 100svh;
+    padding: 0 14px calc(28px + env(safe-area-inset-bottom));
+    box-sizing: border-box;
+  }
+  #viewPoster .poster-wrap {
+    width: 100%;
+    max-width: none;
+    margin: 0 auto;
+    padding: 8px 0 24px;
+    gap: 0;
+  }
+  #viewPoster .edit-topbar {
+    min-height: 56px;
+    display: grid;
+    grid-template-columns: minmax(0,1fr) auto;
+    gap: 10px;
+    margin: 0 0 14px;
+    padding: 5px 0 12px;
+    border-bottom: 1px solid var(--modern-border);
+  }
+  #viewPoster .edit-topbar .back-link {
+    min-width: 0;
+    font-size: 13px;
+  }
+  #viewPoster .edit-topbar h1 {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    margin: 0;
+    font-size: 19px;
+    line-height: 1.25;
+  }
+  #viewPoster .poster-hero {
+    position: relative;
+    min-height: 126px;
+    align-items: flex-end;
+    padding: 19px 18px;
+    margin: 4px 0 14px;
+    border-radius: 19px;
+    overflow: hidden;
+    background:
+      radial-gradient(circle at 88% 18%,rgba(182,154,255,.22),transparent 42%),
+      linear-gradient(135deg,#202033,#11131e 78%);
+  }
+  #viewPoster .poster-hero > div:first-child {
+    position: relative;
+    z-index: 1;
+    max-width: 82%;
+  }
+  #viewPoster .poster-kicker {
+    font-size: 9px;
+    letter-spacing: 2.2px;
+  }
+  #viewPoster .poster-hero h2 {
+    margin: 7px 0 5px;
+    font-size: 25px;
+    line-height: 1.2;
+  }
+  #viewPoster .poster-hero p {
+    max-width: 270px;
+    font-size: 12px;
+    line-height: 1.6;
+  }
+  #viewPoster .poster-hero-mark {
+    position: absolute;
+    right: 14px;
+    bottom: 13px;
+    font-size: 43px;
+    opacity: .22;
+  }
+  #viewPoster .poster-toolbar {
+    display: grid;
+    grid-template-columns: minmax(0,1fr);
+    gap: 9px;
+    margin: 12px 0 13px;
+  }
+  #viewPoster .poster-toolbar input {
+    width: 100%;
+    min-height: 46px;
+    box-sizing: border-box;
+    padding: 11px 13px;
+    border-radius: 13px;
+    font-size: 16px;
+  }
+  #viewPoster .poster-toolbar .poster-btn {
+    width: 100%;
+    min-height: 44px;
+    border-radius: 13px;
+    font-size: 14px;
+  }
+  #viewPoster .poster-tabs {
+    display: flex;
+    gap: 7px;
+    margin: 0 -2px;
+    padding: 0 2px 10px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  #viewPoster .poster-tabs::-webkit-scrollbar { display: none; }
+  #viewPoster .poster-tabs button {
+    flex: 0 0 auto;
+    min-height: 39px;
+    padding: 9px 13px;
+    border: 1px solid rgba(255,255,255,.08);
+    border-radius: 11px;
+    background: rgba(255,255,255,.035);
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  #viewPoster .poster-tabs button.active {
+    border-color: rgba(190,164,255,.28);
+    background: rgba(182,154,255,.16);
+    color: #d9caff;
+  }
+  #viewPoster .poster-content {
+    padding: 12px 0 30px;
+  }
+  #viewPoster .poster-section-head {
+    align-items: baseline;
+    margin: 5px 0 12px;
+  }
+  #viewPoster .poster-section-head h3 {
+    font-size: 17px;
+  }
+  #viewPoster .poster-section-head span {
+    font-size: 11px;
+  }
+  #viewPoster .poster-movie-grid {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: 10px;
+  }
+  #viewPoster .poster-card {
+    min-width: 0;
+    border-radius: 14px;
+  }
+  #viewPoster .poster-card img,
+  #viewPoster .poster-placeholder {
+    aspect-ratio: 2 / 2.55;
+  }
+  #viewPoster .poster-card-copy {
+    gap: 4px;
+    min-height: 62px;
+    padding: 9px;
+  }
+  #viewPoster .poster-card-copy strong {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    font-size: 12px;
+    line-height: 1.45;
+  }
+  #viewPoster .poster-card-copy small {
+    font-size: 10px;
+  }
+  #viewPoster .poster-bonus-grid {
+    grid-template-columns: minmax(0,1fr);
+    gap: 10px;
+  }
+  #viewPoster .poster-bonus {
+    padding: 12px;
+    border-radius: 14px;
+  }
+  #viewPoster .poster-bonus-top {
+    align-items: flex-start;
+    gap: 11px;
+  }
+  #viewPoster .poster-bonus-top img,
+  #viewPoster .poster-placeholder.small {
+    width: 66px;
+    height: 82px;
+    flex-basis: 66px;
+    border-radius: 9px;
+  }
+  #viewPoster .poster-bonus-top strong {
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  #viewPoster .poster-bonus p {
+    font-size: 12px;
+    line-height: 1.65;
+  }
+  #viewPoster .poster-bonus-foot,
+  #viewPoster .poster-branch-status span {
+    gap: 8px;
+    font-size: 10px;
+  }
+  #viewPoster .poster-report-list {
+    gap: 8px;
+  }
+  #viewPoster .poster-report-list article,
+  #viewPoster .poster-pending {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 9px;
+    padding: 12px;
+    border-radius: 13px;
+  }
+  #viewPoster .poster-report-list article > div {
+    flex: 1 1 150px;
+    min-width: 0;
+  }
+  #viewPoster .poster-report-list strong {
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  #viewPoster .poster-report-list small,
+  #viewPoster .poster-pending small {
+    font-size: 10px;
+    line-height: 1.5;
+  }
+  #viewPoster .poster-status {
+    font-size: 10px;
+  }
+  #viewPoster .poster-btn {
+    min-height: 38px;
+    padding: 8px 11px;
+    border-radius: 10px;
+    touch-action: manipulation;
+  }
+  #viewPoster .poster-detail {
+    grid-template-columns: 88px minmax(0,1fr);
+    gap: 12px;
+    margin: 8px 0 19px;
+  }
+  #viewPoster .poster-detail img {
+    max-height: 132px;
+    object-fit: cover;
+    border-radius: 10px;
+  }
+  #viewPoster .poster-detail h3 {
+    margin: 0 0 7px;
+    font-size: 16px;
+    line-height: 1.4;
+  }
+  #viewPoster .poster-detail p {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.6;
+  }
+  #viewPoster .poster-admin-grid {
+    grid-template-columns: minmax(0,1fr);
+    gap: 10px;
+    margin-top: 14px;
+  }
+  #viewPoster .poster-admin-grid .poster-form {
+    padding: 12px;
+  }
+  #viewPoster .poster-form {
+    gap: 10px;
+  }
+  #viewPoster .poster-form input,
+  #viewPoster .poster-form select,
+  #viewPoster .poster-form textarea {
+    min-height: 43px;
+    padding: 10px 11px;
+    font-size: 16px;
+  }
+  #viewPoster .poster-form textarea {
+    min-height: 84px;
+  }
+  #viewPoster .poster-modal {
+    align-items: flex-end;
+    padding: 10px 10px calc(10px + env(safe-area-inset-bottom));
+  }
+  #viewPoster .poster-modal-box {
+    width: 100%;
+    max-width: none;
+    max-height: min(88svh,820px);
+    padding: 20px 15px 16px;
+    border-radius: 20px 20px 15px 15px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  #viewPoster .poster-modal-box h3 {
+    margin-right: 34px;
+    font-size: 18px;
+    line-height: 1.4;
+  }
+  #viewPoster .poster-modal-close {
+    position: sticky;
+    float: right;
+    top: 0;
+    right: 0;
+    z-index: 2;
+    width: 34px;
+    height: 34px;
+    margin: -7px -5px 0 0;
+    border-radius: 50%;
+    background: rgba(255,255,255,.08);
+  }
+  #viewPoster .poster-notice,
+  #viewPoster .poster-empty {
+    padding: 14px;
+    border-radius: 13px;
+    font-size: 12px;
+    line-height: 1.65;
+  }
+}
+
+@media (max-width: 380px) {
+  #viewPoster { padding-right: 11px; padding-left: 11px; }
+  #viewPoster .poster-hero { padding: 16px 14px; }
+  #viewPoster .poster-hero h2 { font-size: 22px; }
+  #viewPoster .poster-movie-grid { gap: 8px; }
+  #viewPoster .poster-card-copy { padding: 8px; }
+  #viewPoster .poster-bonus-top img,
+  #viewPoster .poster-placeholder.small { width: 58px; height: 74px; flex-basis: 58px; }
+}
