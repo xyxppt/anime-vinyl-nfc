@@ -724,3 +724,5 @@ body.bottom-nav-mode #pwaInstallBtn { bottom:calc(82px + env(safe-area-inset-bot
 @media (prefers-reduced-motion: reduce) {
   .bottom-nav-item { scroll-behavior:auto !important; transition:none !important; animation:none !important; }
 }
+
+body:has(#viewPoster:not([hidden])) #bottomNav { display:none !important; }
