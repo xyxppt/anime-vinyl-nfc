@@ -622,3 +622,78 @@ body.atm-crt #bg-fx::after {
 .fm-lab { font-size: 12px; opacity: .7; margin: 8px 0 4px; }
 .fm-sec textarea { width: 100%; box-sizing: border-box; background: rgba(255,255,255,.06); color: #eee; border: 1px solid rgba(255,255,255,.12); border-radius: 8px; padding: 8px; font: inherit; font-size: 14px; resize: vertical; }
 .admin-entry { display: inline-block; margin: 8px 0 0; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--accent); background: transparent; color: var(--accent); font-size: 13px; cursor: pointer; }
+
+/* ===== 探索廣場手機卡片易讀性與觸控優化 ===== */
+/* 僅作用於探索廣場，不改動首頁歌單、播放器或編輯介面。 */
+#viewExplore .playlist-grid {
+  gap: 14px;
+}
+
+#viewExplore .playlist-card {
+  gap: 10px;
+  padding: 14px;
+  min-width: 0;
+}
+
+#viewExplore .playlist-card .pc-left {
+  gap: 10px;
+  min-width: 0;
+}
+
+#viewExplore .hist-cover {
+  width: 52px;
+  height: 52px;
+  border-radius: 10px;
+}
+
+#viewExplore .playlist-card .pc-info {
+  gap: 5px;
+  flex: 1;
+  min-width: 0;
+}
+
+#viewExplore .playlist-card .pc-title {
+  font-size: 15px;
+  line-height: 1.4;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+#viewExplore .playlist-card .pc-meta {
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+#viewExplore .playlist-card > div:last-child {
+  gap: 8px !important;
+  flex-shrink: 0;
+}
+
+#viewExplore .playlist-card .icon-btn {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 12px;
+  touch-action: manipulation;
+}
+
+@media (max-width: 380px) {
+  #viewExplore .playlist-card {
+    padding: 12px;
+    gap: 8px;
+  }
+
+  #viewExplore .hist-cover {
+    width: 48px;
+    height: 48px;
+  }
+
+  #viewExplore .playlist-card .pc-left {
+    gap: 8px;
+  }
+}
