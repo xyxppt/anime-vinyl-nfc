@@ -15,7 +15,8 @@ const APP_SHELL = [
   new URL('./poster.js', SCOPE_URL).href,
   new URL('./pwa.js', SCOPE_URL).href,
   new URL('./manifest.webmanifest', SCOPE_URL).href,
-  new URL('./icons/anime-vinyl.svg', SCOPE_URL).href
+  new URL('./icons/anime-vinyl.svg', SCOPE_URL).href,
+  new URL('./icons/anime-vinyl-192.png', SCOPE_URL).href
 ];
 
 self.addEventListener('install', function (event) {
