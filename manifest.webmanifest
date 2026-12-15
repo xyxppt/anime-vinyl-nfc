@@ -1,0 +1,26 @@
+{
+  "id": "./",
+  "name": "Anime Vinyl",
+  "short_name": "Anime Vinyl",
+  "description": "把喜愛的動漫歌曲收藏成你的黑膠唱片。",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#050508",
+  "theme_color": "#050508",
+  "icons": [
+    {
+      "src": "./icons/anime-vinyl-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/anime-vinyl.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
