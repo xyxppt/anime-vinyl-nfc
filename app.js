@@ -619,11 +619,30 @@
     if ($('dur')) $('dur').textContent = '0:00';
   }
 
+  function updateBottomNav(viewId) {
+    var nav = $('bottomNav');
+    var visible = viewId === 'viewHome' || viewId === 'viewExplore';
+    if (nav) {
+      nav.hidden = !visible;
+      var active = viewId === 'viewExplore' ? 'explore' : 'home';
+      if (viewId === 'viewHome' && location.hash === '#home-playlists') active = 'playlists';
+      if (viewId === 'viewHome' && location.hash === '#home-account') active = 'account';
+      nav.querySelectorAll('[data-nav]').forEach(function (item) {
+        var selected = item.getAttribute('data-nav') === active;
+        item.classList.toggle('active', selected);
+        if (selected) item.setAttribute('aria-current', 'page');
+        else item.removeAttribute('aria-current');
+      });
+    }
+    document.body.classList.toggle('bottom-nav-mode', visible);
+  }
+
   function show(id) {
     ['viewEdit', 'viewPlay', 'viewError', 'viewHome', 'viewNfc', 'viewExplore'].forEach(function (v) {
       var el = $(v);
       if (el) el.hidden = (v !== id);
     });
+    updateBottomNav(id);
     window.scrollTo(0, 0);
     var lock = id === 'viewPlay';
     document.body.classList.toggle('play-mode', lock);
@@ -648,6 +667,17 @@
     checkHistoryStatus();
     renderTemplates();
     show('viewHome');
+
+    var hash = location.hash || '';
+    if (hash === '#home-playlists' || hash === '#home-account') {
+      requestAnimationFrame(function () {
+        var target;
+        if (hash === '#home-account') target = currentUser ? $('homeAccountAnchor') : $('guestHome');
+        else target = currentUser ? $('homePlaylistsAnchor') : $('guestHome');
+        if (target) target.scrollIntoView({ behavior: 'auto', block: 'start' });
+        updateBottomNav('viewHome');
+      });
+    }
   }
 
   function renderPlaylistGrid() {
