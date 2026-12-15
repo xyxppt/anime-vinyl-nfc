@@ -699,82 +699,28 @@ body.atm-crt #bg-fx::after {
 }
 
 
-/* ===== Anime Vinyl 首頁現代復古改版 ===== */
-#viewHome {
-  width: calc(100% + 32px);
-  min-height: 100dvh;
-  margin: calc(-16px - env(safe-area-inset-top)) -16px 0;
-  padding: calc(22px + env(safe-area-inset-top)) max(18px, env(safe-area-inset-left)) calc(112px + env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-right));
-  background: #efe6d9;
-  color: #39291f;
-}
-#viewHome .home-shell { max-width: 520px; gap: 18px; color: #39291f; }
-#viewHome .home-header { display:flex; align-items:center; justify-content:space-between; min-height:44px; }
-#viewHome .home-brand { display:flex; align-items:center; gap:10px; }
-#viewHome .home-brand-mark { display:grid; place-items:center; width:38px; height:38px; border-radius:12px; background:#30231b; color:#ead8bf; font-family:Georgia,serif; font-size:15px; letter-spacing:-.08em; }
-#viewHome .home-brand h1 { color:#30231b; font-family:Georgia,serif; font-size:17px; letter-spacing:.12em; line-height:1.2; }
-#viewHome .home-brand p { margin-top:3px; color:#92785e; font-size:9px; letter-spacing:.12em; }
-#viewHome .home-header .user-profile img { width:40px; height:40px; border-color:#a77d52; }
-#viewHome .home-header .user-dropdown { color:#e2e8f0; }
-#viewHome .home-hero { position:relative; overflow:hidden; min-height:300px; display:flex; flex-direction:column; justify-content:space-between; padding:24px 22px 18px; border:1px solid #dfcfba; border-radius:26px; background:linear-gradient(145deg,#faf5ed 0%,#e4d2bb 100%); box-shadow:0 12px 28px rgba(73,54,38,.08); }
-#viewHome .home-hero-copy { position:relative; z-index:2; max-width:290px; }
-#viewHome .home-eyebrow { color:#98734e; font-size:10px; font-weight:700; letter-spacing:.16em; line-height:1.5; }
-#viewHome .home-hero h2 { margin-top:12px; color:#39291f; font-size:clamp(27px,7vw,34px); font-weight:800; line-height:1.35; letter-spacing:.02em; }
-#viewHome .home-hero-desc { max-width:280px; margin-top:10px; color:#755d48; font-size:13px; line-height:1.75; }
-#viewHome .home-record-art { position:absolute; right:14px; bottom:34px; width:154px; height:154px; display:grid; place-items:center; }
-#viewHome .home-record-disc { position:relative; width:100%; height:100%; border:1px solid rgba(255,255,255,.12); border-radius:50%; background:repeating-radial-gradient(circle at center,#171717 0 2px,#292521 3px 4px,#101010 5px 7px); box-shadow:0 14px 24px rgba(39,27,18,.28); }
-#viewHome .home-record-disc::before { content:""; position:absolute; inset:12%; border:1px solid rgba(255,255,255,.12); border-radius:50%; }
-#viewHome .home-record-label { position:absolute; inset:35%; display:grid; place-items:center; border:3px solid #d1b58e; border-radius:50%; background:linear-gradient(145deg,#9b7048,#493326); color:#f5e7d2; font-family:Georgia,serif; font-size:13px; letter-spacing:.08em; }
-#viewHome .home-hero-caption { position:relative; z-index:2; color:#98734e; font-family:Georgia,serif; font-size:9px; letter-spacing:.2em; }
-#viewHome .home-panel { display:flex; flex-direction:column; gap:14px; padding:18px; border:1px solid #e3d5c4; border-radius:22px; background:#f8f2e9; box-shadow:0 8px 22px rgba(73,54,38,.045); }
-#viewHome .home-section-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
-#viewHome .home-section-heading h2 { margin-top:3px; color:#39291f; font-size:20px; line-height:1.35; }
-#viewHome .home-panel-desc { color:#806a55; font-size:13px; line-height:1.7; }
-#viewHome .home-actions { display:grid; grid-template-columns:1fr; gap:9px; }
-#viewHome .home-actions-stack { margin-top:2px; }
-#viewHome .btn-block { min-height:46px; padding:12px 14px; border:1px solid #d9c8b3; border-radius:13px; background:#eee3d4; color:#493626; font-family:inherit; font-size:14px; font-weight:650; text-align:center; text-decoration:none; }
-#viewHome .btn-block.primary { border-color:#493626; background:#493626; color:#f6ead9; box-shadow:0 5px 12px rgba(73,54,38,.14); }
-#viewHome .btn-block.home-text-action { min-height:40px; border-color:transparent; background:transparent; color:#876747; font-size:13px; }
-#viewHome .home-create-btn { flex:0 0 44px; width:44px; height:44px; border:0; border-radius:14px; background:#493626; color:#f6ead9; font-size:27px; line-height:1; }
-#viewHome .home-subsection { display:flex; flex-direction:column; gap:10px; padding-top:5px; }
-#viewHome .home-subsection-heading { display:flex; align-items:baseline; justify-content:space-between; gap:8px; }
-#viewHome .home-subsection-heading h3 { color:#493626; font-size:15px; font-weight:750; }
-#viewHome .home-subsection-heading span { color:#a1886d; font-size:9px; letter-spacing:.12em; }
-#viewHome .playlist-grid { gap:10px; }
-#viewHome .playlist-card { min-width:0; padding:13px; border:1px solid #e4d7c8; border-radius:15px; background:#fffaf3; color:#493626; }
-#viewHome .playlist-card:active { background:#f1e5d6; }
-#viewHome .playlist-card .pc-title { color:#493626; font-size:15px; }
-#viewHome .playlist-card .pc-meta { color:#927b63; }
-#viewHome .playlist-card .pc-arrow { color:#a77d52; }
-#viewHome .home-content-panel { gap:12px; }
-#viewHome .section-title { margin:0; color:#493626; }
-#viewHome .guest-hero, #viewHome .guest-title, #viewHome .guest-desc { display:none; }
-#viewHome .user-dropdown { background:#30231b; border-color:#5a4532; }
-#viewHome .user-dropdown .dropdown-header { background:#3b2b20; border-color:#5a4532; }
-#viewHome .user-dropdown .dropdown-header span { color:#f1e5d3; }
-#viewHome .user-dropdown .dropdown-item { color:#ead8bf; }
-#viewHome .user-dropdown .dropdown-item.danger { color:#ff9b9b; }
 
-.bottom-nav { position:fixed; z-index:90; left:50%; bottom:0; transform:translateX(-50%); display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); width:min(100%,560px); padding:8px 8px calc(8px + env(safe-area-inset-bottom)); border-top:1px solid rgba(231,201,158,.18); background:rgba(48,35,27,.98); box-shadow:0 -8px 24px rgba(30,20,13,.16); }
-.bottom-nav-item { min-width:0; min-height:52px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; border-radius:12px; color:#c7b49d; font-size:10px; font-weight:600; text-decoration:none; -webkit-tap-highlight-color:transparent; }
+/* ===== 獨立頁面導覽 ===== */
+#viewPlaylists, #viewAccount { flex-direction:column; align-items:center; justify-content:flex-start; }
+.bottom-nav {
+  position:fixed; z-index:90; left:50%; bottom:0; transform:translateX(-50%);
+  display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); width:min(100%,560px);
+  padding:8px 8px calc(8px + env(safe-area-inset-bottom));
+  border-top:1px solid rgba(255,255,255,.1); background:rgba(15,17,23,.97);
+  box-shadow:0 -8px 24px rgba(0,0,0,.28);
+}
+.bottom-nav-item {
+  min-width:0; min-height:52px; display:flex; flex-direction:column;
+  align-items:center; justify-content:center; gap:3px; border-radius:12px;
+  color:var(--text-muted); font-size:10px; font-weight:600; text-decoration:none;
+  -webkit-tap-highlight-color:transparent;
+}
 .bottom-nav-icon { font-family:Georgia,serif; font-size:23px; line-height:1; }
-.bottom-nav-item.active { color:#e7c99e; background:rgba(215,189,148,.09); }
-.bottom-nav-item:focus-visible { outline:2px solid #d7bd94; outline-offset:-2px; }
+.bottom-nav-item.active { color:var(--accent); background:var(--accent-dim); }
+.bottom-nav-item:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+body.bottom-nav-mode { padding-bottom:calc(90px + env(safe-area-inset-bottom)); }
 body.bottom-nav-mode .toast { bottom:calc(82px + env(safe-area-inset-bottom)); }
 body.bottom-nav-mode #pwaInstallBtn { bottom:calc(82px + env(safe-area-inset-bottom)) !important; }
-body:has(#viewPoster:not([hidden])) #bottomNav,
-body:has(#viewPlay:not([hidden])) #bottomNav,
-body:has(#viewEdit:not([hidden])) #bottomNav,
-body:has(#viewNfc:not([hidden])) #bottomNav,
-body:has(#viewError:not([hidden])) #bottomNav { display:none !important; }
-@media (max-width:380px) {
-  #viewHome { padding-left:16px; padding-right:16px; }
-  #viewHome .home-hero { min-height:286px; padding:21px 18px 16px; }
-  #viewHome .home-record-art { right:8px; bottom:32px; width:132px; height:132px; }
-  #viewHome .home-hero-copy { max-width:250px; }
-  #viewHome .home-hero h2 { font-size:27px; }
-  #viewHome .home-panel { padding:15px; }
-}
 @media (prefers-reduced-motion: reduce) {
-  #viewHome *, .bottom-nav-item { scroll-behavior:auto !important; transition:none !important; animation:none !important; }
+  .bottom-nav-item { scroll-behavior:auto !important; transition:none !important; animation:none !important; }
 }
