@@ -416,8 +416,9 @@
   function refreshView(wasDirty) {
     var hash = location.hash || '';
     if (hash === '' || hash === '#home') {
-      renderPlaylistGrid();
       renderHistory();
+    } else if (hash === '#playlists') {
+      renderPlaylistGrid();
     } else if (hash.indexOf('#edit/') === 0 && !wasDirty) {
       var pl = getCurrentPlaylist();
       if (pl) {
@@ -559,6 +560,16 @@
       isDirty = false;
     }
 
+    if (hash === '#playlists') {
+      showPlaylistsView();
+      return;
+    }
+
+    if (hash === '#account') {
+      showAccountView();
+      return;
+    }
+
     if (hash === '#explore') {
       showExploreView();
       return;
@@ -621,12 +632,15 @@
 
   function updateBottomNav(viewId) {
     var nav = $('bottomNav');
-    var visible = viewId === 'viewHome' || viewId === 'viewExplore';
+    var visible = ['viewHome', 'viewExplore', 'viewPlaylists', 'viewAccount'].indexOf(viewId) !== -1;
     if (nav) {
       nav.hidden = !visible;
-      var active = viewId === 'viewExplore' ? 'explore' : 'home';
-      if (viewId === 'viewHome' && location.hash === '#home-playlists') active = 'playlists';
-      if (viewId === 'viewHome' && location.hash === '#home-account') active = 'account';
+      var active = {
+        viewHome: 'home',
+        viewExplore: 'explore',
+        viewPlaylists: 'playlists',
+        viewAccount: 'account'
+      }[viewId] || 'home';
       nav.querySelectorAll('[data-nav]').forEach(function (item) {
         var selected = item.getAttribute('data-nav') === active;
         item.classList.toggle('active', selected);
@@ -638,7 +652,7 @@
   }
 
   function show(id) {
-    ['viewEdit', 'viewPlay', 'viewError', 'viewHome', 'viewNfc', 'viewExplore'].forEach(function (v) {
+    ['viewEdit', 'viewPlay', 'viewError', 'viewHome', 'viewNfc', 'viewExplore', 'viewPlaylists', 'viewAccount'].forEach(function (v) {
       var el = $(v);
       if (el) el.hidden = (v !== id);
     });
@@ -655,7 +669,6 @@
   function showHomeView() {
     if (currentUser) {
       if (!isDirty) loadDraft();
-      renderPlaylistGrid();
       if ($('memberHome')) $('memberHome').hidden = false;
       if ($('guestHome')) $('guestHome').hidden = true;
     } else {
@@ -667,17 +680,23 @@
     checkHistoryStatus();
     renderTemplates();
     show('viewHome');
+  }
 
-    var hash = location.hash || '';
-    if (hash === '#home-playlists' || hash === '#home-account') {
-      requestAnimationFrame(function () {
-        var target;
-        if (hash === '#home-account') target = currentUser ? $('homeAccountAnchor') : $('guestHome');
-        else target = currentUser ? $('homePlaylistsAnchor') : $('guestHome');
-        if (target) target.scrollIntoView({ behavior: 'auto', block: 'start' });
-        updateBottomNav('viewHome');
-      });
-    }
+  function showPlaylistsView() {
+    var guest = !currentUser;
+    if (!guest && !isDirty) loadDraft();
+    if ($('myPlaylistsGuest')) $('myPlaylistsGuest').hidden = !guest;
+    if ($('myPlaylistsMember')) $('myPlaylistsMember').hidden = guest;
+    if ($('createPlaylistBtn')) $('createPlaylistBtn').hidden = guest;
+    if (!guest) renderPlaylistGrid();
+    show('viewPlaylists');
+  }
+
+  function showAccountView() {
+    var guest = !currentUser;
+    if ($('accountGuestPanel')) $('accountGuestPanel').hidden = !guest;
+    if ($('accountMemberPanel')) $('accountMemberPanel').hidden = guest;
+    show('viewAccount');
   }
 
   function renderPlaylistGrid() {
@@ -2501,7 +2520,7 @@
     }
     applyTheme();
     
-    var loginBtns = [$('loginBtnPlay'), $('guestLoginBtn')];
+    var loginBtns = [$('loginBtnPlay'), $('guestLoginBtn'), $('playlistsLoginBtn'), $('accountLoginBtn')];
     var profiles = [$('userProfile'), $('userProfilePlay')];
     var dropdowns = [$('userDropdown'), $('userDropdownPlay')];
     var homeUserArea = $('homeUserArea');
@@ -2559,6 +2578,8 @@
 
   function bindAuthControls() {
     if ($('guestLoginBtn')) $('guestLoginBtn').addEventListener('click', triggerLogin);
+    if ($('playlistsLoginBtn')) $('playlistsLoginBtn').addEventListener('click', triggerLogin);
+    if ($('accountLoginBtn')) $('accountLoginBtn').addEventListener('click', triggerLogin);
     if ($('loginBtnPlay')) $('loginBtnPlay').addEventListener('click', triggerLogin);
 
     var profiles = [$('userProfile'), $('userProfilePlay')];

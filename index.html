@@ -109,98 +109,107 @@
   </div>
 </main>
 
-<!-- ============ 首頁：現代復古音樂收藏空間 ============ -->
+<!-- ============ 首頁 (包含歡迎畫面與會員總覽) ============ -->
 <main id="viewHome" hidden>
-  <div class="edit-wrap home-shell">
-    <header class="home-header" id="homeAccountAnchor">
-      <div class="home-brand">
-        <span class="home-brand-mark">AV</span>
-        <div>
-          <h1>ANIME VINYL</h1>
-          <p>YOUR ANIME MUSIC COLLECTION</p>
+  <div class="edit-wrap">
+    <div class="edit-topbar">
+      <div class="edit-header-left">
+        <h1>Anime Vinyl</h1>
+      </div>
+    </div>
+
+    <div id="guestHome" hidden>
+      <div class="guest-hero">
+        <div class="glowing-vinyl">
+          <div class="vinyl-inner"></div>
         </div>
       </div>
-      <div class="user-area" id="homeUserArea" hidden>
-        <div id="userProfile" class="user-profile" hidden>
-          <img id="userAvatar" src="" alt="User">
-          <div id="userDropdown" class="user-dropdown" hidden>
-            <div class="dropdown-header">
-              <span id="userName">載入中...</span>
-              <span id="userEmail" class="text-muted">...</span>
+      <h2 class="guest-title">歡迎來到 Anime Vinyl</h2>
+      <p class="guest-desc">
+        掃描海報上的 NFC 標籤，或是開啟朋友分享的連結，即可體驗專屬的復古黑膠播放器。
+      </p>
+      <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 30px;">
+        <button class="btn-block primary" id="guestLoginBtn" style="font-size: 18px; padding: 18px;">
+          登入以編輯你的歌單
+        </button>
+        <button class="btn-block" id="guestExploreBtn" type="button" style="font-size: 16px;">
+          🌐 探索公開廣場歌單
+        </button>
+        <button class="btn-block" type="button" onclick="location.hash='#poster'">🎬 電影海報特典情報</button>
+      </div>
+    </div>
+
+    <div id="memberHome" hidden>
+      <div class="list-actions" style="display:flex;flex-direction:column;gap:8px;">
+        <p class="guest-desc">歡迎回來！你可以探索動漫音樂、管理海報 NFC，或查看最近播放。</p>
+        <button class="btn-block" id="goToExploreBtn" type="button">🌐 探索歌單廣場</button>
+        <button class="btn-block" id="goToNfcBtn" type="button">🏷️ 將歌單寫入 NFC 標籤</button>
+        <button class="btn-block" type="button" onclick="location.hash='#poster'">🎬 電影海報特典情報</button>
+      </div>
+    </div>
+
+    <div id="templateSection" hidden>
+      <h2 class="section-title">範本歌單</h2>
+      <div class="playlist-grid" id="templateList"></div>
+    </div>
+
+    <div id="historySection" hidden>
+      <h2 class="section-title">最近播放（分享連結 / NFC）</h2>
+      <div class="playlist-grid" id="historyList"></div>
+    </div>
+  </div>
+</main>
+
+<!-- ============ 我的歌單獨立頁面 ============ -->
+<main id="viewPlaylists" hidden>
+  <div class="edit-wrap">
+    <div class="edit-topbar">
+      <div class="edit-header-left"><h1>我的歌單</h1></div>
+      <button class="btn-block primary" id="createPlaylistBtn" type="button" style="width:auto;padding:10px 16px;">＋ 建立新歌單</button>
+    </div>
+    <section id="myPlaylistsGuest" hidden>
+      <div class="guest-hero"><div class="glowing-vinyl"><div class="vinyl-inner"></div></div></div>
+      <h2 class="guest-title">登入後管理你的收藏</h2>
+      <p class="guest-desc">登入後即可建立、編輯及同步自己的動漫歌單。</p>
+      <button class="btn-block primary" id="playlistsLoginBtn" type="button">登入以查看我的歌單</button>
+    </section>
+    <section id="myPlaylistsMember" hidden>
+      <p class="share-info">管理你建立的動漫歌單，點擊任一歌單即可編輯歌曲、分享或寫入 NFC。</p>
+      <div class="playlist-grid" id="playlistGrid"></div>
+    </section>
+  </div>
+</main>
+
+<!-- ============ 我的帳號獨立頁面 ============ -->
+<main id="viewAccount" hidden>
+  <div class="edit-wrap">
+    <div class="edit-topbar">
+      <div class="edit-header-left"><h1>我的</h1></div>
+    </div>
+    <section id="accountGuestPanel" hidden>
+      <div class="guest-hero"><div class="glowing-vinyl"><div class="vinyl-inner"></div></div></div>
+      <h2 class="guest-title">登入 Anime Vinyl</h2>
+      <p class="guest-desc">登入後即可同步歌單、管理個人收藏與帳號設定。</p>
+      <button class="btn-block primary" id="accountLoginBtn" type="button">使用 Google 登入</button>
+    </section>
+    <section id="accountMemberPanel" hidden>
+      <div class="share-box" style="display:flex;align-items:center;gap:14px;">
+        <div class="user-area" id="homeUserArea" hidden>
+          <div id="userProfile" class="user-profile" hidden>
+            <img id="userAvatar" src="" alt="User">
+            <div id="userDropdown" class="user-dropdown" hidden>
+              <div class="dropdown-header">
+                <span id="userName">載入中...</span>
+                <span id="userEmail" class="text-muted">...</span>
+              </div>
+              <button id="logoutBtn" class="dropdown-item">登出</button>
+              <button id="deleteAccountBtn" class="dropdown-item danger">刪除帳號</button>
             </div>
-            <button id="logoutBtn" class="dropdown-item">登出</button>
-            <button id="deleteAccountBtn" class="dropdown-item danger">刪除帳號</button>
           </div>
         </div>
+        <div><strong>帳號資訊</strong><p class="share-info">點擊頭像可開啟帳號選單。</p></div>
       </div>
-    </header>
-
-    <section class="home-hero" aria-labelledby="homeHeroTitle">
-      <div class="home-hero-copy">
-        <p class="home-eyebrow">A LITTLE SPACE FOR ANIME MUSIC</p>
-        <h2 id="homeHeroTitle">讓每段旋律，<br>重新轉動。</h2>
-        <p class="home-hero-desc">收藏喜愛的動漫歌曲，探索每一張值得再次播放的音樂唱片。</p>
-      </div>
-      <div class="home-record-art" aria-hidden="true">
-        <div class="home-record-disc">
-          <div class="home-record-label">AV</div>
-        </div>
-      </div>
-      <span class="home-hero-caption">PLAY YOUR MEMORIES</span>
-    </section>
-
-    <section id="guestHome" class="home-panel home-guest-panel" hidden>
-      <div class="home-section-heading">
-        <div>
-          <p class="home-eyebrow">GET STARTED</p>
-          <h2>開始你的音樂收藏</h2>
-        </div>
-      </div>
-      <p class="home-panel-desc">登入後建立自己的動漫歌單，也可以先到音樂廣場探索其他人的收藏。</p>
-      <div class="home-actions home-actions-stack">
-        <button class="btn-block primary" id="guestLoginBtn" type="button">登入以編輯你的歌單</button>
-        <button class="btn-block" id="guestExploreBtn" type="button">探索公開歌單</button>
-        <button class="btn-block home-text-action" type="button" onclick="location.hash='#poster'">電影海報特典情報　→</button>
-      </div>
-    </section>
-
-    <section id="memberHome" class="home-panel" hidden>
-      <div class="home-section-heading">
-        <div>
-          <p class="home-eyebrow">YOUR RECORDS</p>
-          <h2>我的唱片收藏</h2>
-        </div>
-        <button class="home-create-btn" id="createPlaylistBtn" type="button" aria-label="建立新歌單">＋</button>
-      </div>
-      <div class="home-actions">
-        <button class="btn-block" id="goToExploreBtn" type="button">探索音樂廣場　→</button>
-        <button class="btn-block" id="goToNfcBtn" type="button">將歌單寫入 NFC 標籤</button>
-        <button class="btn-block home-text-action" type="button" onclick="location.hash='#poster'">電影海報特典情報　→</button>
-      </div>
-      <div id="homePlaylistsAnchor" class="home-subsection">
-        <div class="home-subsection-heading">
-          <h3>你的歌單</h3>
-          <span>YOUR PLAYLISTS</span>
-        </div>
-        <div class="playlist-grid" id="playlistGrid"></div>
-      </div>
-    </section>
-
-    <section id="templateSection" class="home-panel home-content-panel" hidden>
-      <div class="home-subsection-heading">
-        <h3>範本歌單</h3>
-        <span>START WITH A TEMPLATE</span>
-      </div>
-      <div class="playlist-grid" id="templateList"></div>
-    </section>
-
-    <section id="historySection" class="home-panel home-content-panel" hidden>
-      <div class="home-subsection-heading">
-        <h3>最近播放</h3>
-        <span>RECENTLY PLAYED</span>
-      </div>
-      <p class="home-panel-desc">從分享連結或 NFC 開啟過的歌單。</p>
-      <div class="playlist-grid" id="historyList"></div>
+      <p class="share-info">個人歌單與登入資料會依照原有帳號同步機制保存。</p>
     </section>
   </div>
 </main>
@@ -212,10 +221,10 @@
   <a class="bottom-nav-item" data-nav="explore" href="#explore" aria-label="音樂廣場">
     <span class="bottom-nav-icon" aria-hidden="true">◉</span><span>音樂廣場</span>
   </a>
-  <a class="bottom-nav-item" data-nav="playlists" href="#home-playlists" aria-label="我的歌單">
+  <a class="bottom-nav-item" data-nav="playlists" href="#playlists" aria-label="我的歌單">
     <span class="bottom-nav-icon" aria-hidden="true">▤</span><span>我的歌單</span>
   </a>
-  <a class="bottom-nav-item" data-nav="account" href="#home-account" aria-label="我的帳號">
+  <a class="bottom-nav-item" data-nav="account" href="#account" aria-label="我的">
     <span class="bottom-nav-icon" aria-hidden="true">○</span><span>我的</span>
   </a>
 </nav>
@@ -228,7 +237,7 @@
         <a href="#home" class="back-link" style="position:static; padding: 0;">← 首頁</a>
       </div>
       <div class="edit-header-right">
-        <h1 style="font-size: 20px;">探索廣場</h1>
+        <h1 style="font-size: 20px;">音樂廣場</h1>
       </div>
     </div>
     <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 12px;">
