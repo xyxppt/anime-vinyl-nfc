@@ -772,8 +772,10 @@ body:has(#viewPoster:not([hidden])) #bottomNav { display:none !important; }
   min-height: 46px;
 }
 .account-actions .danger {
-  color: #a33b32;
-  border-color: rgba(163, 59, 50, .35);
+  color: #d17a70;
+  background: transparent;
+  border-color: rgba(209, 122, 112, .5);
+  box-shadow: none;
 }
 .account-delete-note {
   margin: 0;
