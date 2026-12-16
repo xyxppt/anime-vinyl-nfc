@@ -2620,6 +2620,8 @@
       
       if ($('userName')) $('userName').textContent = nameStr;
       if ($('userEmail')) $('userEmail').textContent = user.email || 'Google 帳號';
+      if ($('accountName')) $('accountName').textContent = nameStr;
+      if ($('accountEmail')) $('accountEmail').textContent = user.email || 'Google 帳號';
       if ($('userNamePlay')) $('userNamePlay').textContent = nameStr;
       
       if ($('backLink')) $('backLink').hidden = false;
