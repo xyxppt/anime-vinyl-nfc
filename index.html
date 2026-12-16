@@ -193,23 +193,22 @@
       <button class="btn-block primary" id="accountLoginBtn" type="button">使用 Google 登入</button>
     </section>
     <section id="accountMemberPanel" hidden>
-      <div class="share-box" style="display:flex;align-items:center;gap:14px;">
-        <div class="user-area" id="homeUserArea" hidden>
-          <div id="userProfile" class="user-profile" hidden>
-            <img id="userAvatar" src="" alt="User">
-            <div id="userDropdown" class="user-dropdown" hidden>
-              <div class="dropdown-header">
-                <span id="userName">載入中...</span>
-                <span id="userEmail" class="text-muted">...</span>
-              </div>
-              <button id="logoutBtn" class="dropdown-item">登出</button>
-              <button id="deleteAccountBtn" class="dropdown-item danger">刪除帳號</button>
-            </div>
+      <div class="share-box account-card">
+        <div class="account-profile-row">
+          <img id="accountAvatar" src="" alt="帳號頭像">
+          <div class="account-profile-text">
+            <strong id="accountName">載入中...</strong>
+            <span id="accountEmail" class="share-info"></span>
           </div>
         </div>
-        <div><strong>帳號資訊</strong><p class="share-info">點擊頭像可開啟帳號選單。</p></div>
+        <p class="share-info">管理目前登入的 Anime Vinyl 帳號。</p>
       </div>
-      <p class="share-info">個人歌單與登入資料會依照原有帳號同步機制保存。</p>
+      <div class="account-actions">
+        <button class="btn-block" id="switchAccountBtn" type="button">切換 Google 帳號</button>
+        <button class="btn-block" id="accountLogoutBtn" type="button">登出</button>
+        <button class="btn-block danger" id="deleteAccountBtn" type="button">永久註銷帳號</button>
+      </div>
+      <p class="share-info account-delete-note">註銷會刪除這個帳號所擁有的個人雲端資料，無法復原。其他使用者的資料不會被刪除。</p>
     </section>
   </div>
 </main>
