@@ -2663,6 +2663,11 @@
           dbAPI.collection(dbAPI.db, 'explore_playlists'),
           dbAPI.where('ownerUid', '==', uid)
         ));
+        // 電影特典模組的收藏以 favorites/{id} 文件保存，並以 uid 標記擁有者。
+        var favoritesSnap = await dbAPI.getDocs(dbAPI.query(
+          dbAPI.collection(dbAPI.db, 'favorites'),
+          dbAPI.where('uid', '==', uid)
+        ));
 
         var ownedDeletes = [];
         sharedSnap.forEach(function (item) {
@@ -2670,6 +2675,9 @@
         });
         exploreSnap.forEach(function (item) {
           ownedDeletes.push(dbAPI.deleteDoc(dbAPI.doc(dbAPI.db, 'explore_playlists', item.id)));
+        });
+        favoritesSnap.forEach(function (item) {
+          ownedDeletes.push(dbAPI.deleteDoc(dbAPI.doc(dbAPI.db, 'favorites', item.id)));
         });
         await Promise.all(ownedDeletes);
 
