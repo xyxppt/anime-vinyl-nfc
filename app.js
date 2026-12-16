@@ -2499,9 +2499,33 @@
     if (!window.firebaseAuth) return;
     clearTimeout(autoSaveTimer);
     var pending = (isDirty && currentUser) ? saveDraftToCloud(true) : Promise.resolve();
-    pending.then(function () { window.firebaseAuth.signOut(window.firebaseAuth.auth); });
-    toast('已登出');
-    location.hash = '#home';
+    pending.then(function () {
+      return window.firebaseAuth.signOut(window.firebaseAuth.auth);
+    }).then(function () {
+      toast('已安全登出');
+      location.hash = '#home';
+    }).catch(function (error) {
+      toast('登出失敗：' + (error.code || error.message), 5000);
+    });
+  }
+
+  function switchGoogleAccount() {
+    if (!window.firebaseAuth) return;
+    var api = window.firebaseAuth;
+    var chooser = new api.GoogleAuthProvider();
+    chooser.setCustomParameters({ prompt: 'select_account' });
+    var switchBtn = $('switchAccountBtn');
+    if (switchBtn) switchBtn.disabled = true;
+    api.signInWithPopup(api.auth, chooser).catch(function (error) {
+      if (error.code === 'auth/popup-blocked') {
+        return api.signInWithRedirect(api.auth, chooser);
+      }
+      if (error.code !== 'auth/popup-closed-by-user' && error.code !== 'auth/cancelled-popup-request') {
+        toast('切換帳號失敗：' + (error.code || error.message), 5000);
+      }
+    }).finally(function () {
+      if (switchBtn) switchBtn.disabled = false;
+    });
   }
 
   function updateAuthUI(user) {
@@ -2535,9 +2559,12 @@
       
       if ($('userAvatar')) $('userAvatar').src = avatarUrl;
       if ($('userAvatarPlay')) $('userAvatarPlay').src = avatarUrl;
+      if ($('accountAvatar')) $('accountAvatar').src = avatarUrl;
       
       if ($('userName')) $('userName').textContent = nameStr;
       if ($('userEmail')) $('userEmail').textContent = (user.email || '') + ' · UID: ' + user.uid;
+      if ($('accountName')) $('accountName').textContent = nameStr;
+      if ($('accountEmail')) $('accountEmail').textContent = user.email || '未提供電子郵件';
       if ($('userNamePlay')) $('userNamePlay').textContent = nameStr;
       
       if ($('backLink')) $('backLink').hidden = false;
@@ -2605,41 +2632,84 @@
       });
     });
 
-    if ($('deleteAccountBtn')) $('deleteAccountBtn').addEventListener('click', function(e) {
+    if ($('deleteAccountBtn')) $('deleteAccountBtn').addEventListener('click', async function(e) {
       e.stopPropagation();
-      if ($('userDropdown')) $('userDropdown').hidden = true;
-      if (!confirm('確定要刪除帳號嗎？這會永久刪除你的所有雲端歌單，且無法復原！')) return;
-      
-      if (currentUser && window.firebaseAuth && window.firebaseDB) {
-        var authAPI = window.firebaseAuth;
-        var dbAPI = window.firebaseDB;
-        var uid = currentUser.uid;
-        
-        if (unsubscribeSnapshot) { unsubscribeSnapshot(); unsubscribeSnapshot = null; }
-        clearTimeout(autoSaveTimer);
-        var docRef = dbAPI.doc(dbAPI.db, 'playlists', uid);
-        authAPI.reauthenticateWithPopup(currentUser, authAPI.provider)
-          .then(function () {
-            return Promise.all(state.playlists.filter(function (p) { return p.shareId; }).map(function (p) {
-              return Promise.all(['shared', 'explore_playlists'].map(function (col) {
-                return dbAPI.deleteDoc(dbAPI.doc(dbAPI.db, col, p.shareId)).catch(function () {});
-              }));
-            }));
-          })
-          .then(function () { return dbAPI.deleteDoc(docRef); })
-          .then(function () { return authAPI.deleteUser(currentUser); })
-          .then(function () {
-            toast('帳號已刪除');
-            try { localStorage.removeItem(LS_KEY); } catch (e) {}
-            location.hash = '#home';
-          })
-          .catch(function (error) {
-            listenDraftFromCloud();
-            if (error.code !== 'auth/popup-closed-by-user' && error.code !== 'auth/cancelled-popup-request') {
-              toast('刪除失敗：' + error.message);
-            }
-          });
+      if (!currentUser || !window.firebaseAuth || !window.firebaseDB) return;
+      if (!confirm('帳號註銷後將無法復原。你的雲端歌單、公開分享及個人資料都會刪除，確定要繼續嗎？')) return;
+      if (prompt('最後確認：請輸入「永久註銷」以繼續。') !== '永久註銷') {
+        toast('已取消註銷');
+        return;
       }
+
+      var authAPI = window.firebaseAuth;
+      var dbAPI = window.firebaseDB;
+      var userToDelete = currentUser;
+      var uid = userToDelete.uid;
+      var deleteBtn = $('deleteAccountBtn');
+      if (deleteBtn) deleteBtn.disabled = true;
+      if (unsubscribeSnapshot) { unsubscribeSnapshot(); unsubscribeSnapshot = null; }
+      clearTimeout(autoSaveTimer);
+
+      try {
+        // Firebase 要求近期重新驗證，先完成驗證才開始刪除資料。
+        await authAPI.reauthenticateWithPopup(userToDelete, authAPI.provider);
+
+        // 僅刪除 owner 欄位明確屬於此 UID 的分享文件，絕不依本機歌單 ID 猜測所有權。
+        var sharedSnap = await dbAPI.getDocs(dbAPI.query(
+          dbAPI.collection(dbAPI.db, 'shared'),
+          dbAPI.where('owner', '==', uid)
+        ));
+        var exploreSnap = await dbAPI.getDocs(dbAPI.query(
+          dbAPI.collection(dbAPI.db, 'explore_playlists'),
+          dbAPI.where('ownerUid', '==', uid)
+        ));
+        // 電影特典模組的收藏以 favorites/{id} 文件保存，並以 uid 標記擁有者。
+        var favoritesSnap = await dbAPI.getDocs(dbAPI.query(
+          dbAPI.collection(dbAPI.db, 'favorites'),
+          dbAPI.where('uid', '==', uid)
+        ));
+
+        var ownedDeletes = [];
+        sharedSnap.forEach(function (item) {
+          ownedDeletes.push(dbAPI.deleteDoc(dbAPI.doc(dbAPI.db, 'shared', item.id)));
+        });
+        exploreSnap.forEach(function (item) {
+          ownedDeletes.push(dbAPI.deleteDoc(dbAPI.doc(dbAPI.db, 'explore_playlists', item.id)));
+        });
+        favoritesSnap.forEach(function (item) {
+          ownedDeletes.push(dbAPI.deleteDoc(dbAPI.doc(dbAPI.db, 'favorites', item.id)));
+        });
+        await Promise.all(ownedDeletes);
+
+        // 個人歌單與播放紀錄保存在 playlists/{uid} 同一份文件。
+        await dbAPI.deleteDoc(dbAPI.doc(dbAPI.db, 'playlists', uid));
+
+        // 只有所有已知個人資料刪除成功後，才刪除 Firebase Authentication 帳號。
+        await authAPI.deleteUser(userToDelete);
+        try {
+          localStorage.removeItem(LS_KEY);
+          localStorage.removeItem(LS_KEY + ':history');
+        } catch (storageError) { console.warn('本機資料清理略過', storageError); }
+        toast('帳號及已確認的個人雲端資料已註銷');
+        location.hash = '#home';
+      } catch (error) {
+        console.error('帳號註銷失敗', error);
+        if (currentUser && currentUser.uid === uid) listenDraftFromCloud();
+        if (error.code !== 'auth/popup-closed-by-user' && error.code !== 'auth/cancelled-popup-request') {
+          toast('註銷未完成，帳號仍保留。原因：' + (error.code || error.message), 6000);
+        }
+      } finally {
+        if (deleteBtn) deleteBtn.disabled = false;
+      }
+    });
+
+    if ($('switchAccountBtn')) $('switchAccountBtn').addEventListener('click', function(e) {
+      e.stopPropagation();
+      switchGoogleAccount();
+    });
+    if ($('accountLogoutBtn')) $('accountLogoutBtn').addEventListener('click', function(e) {
+      e.stopPropagation();
+      triggerLogout();
     });
   }
 
