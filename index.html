@@ -192,24 +192,32 @@
       <p class="guest-desc">登入後即可同步歌單、管理個人收藏與帳號設定。</p>
       <button class="btn-block primary" id="accountLoginBtn" type="button">使用 Google 登入</button>
     </section>
-    <section id="accountMemberPanel" hidden>
-      <div class="share-box" style="display:flex;align-items:center;gap:14px;">
+    <section id="accountMemberPanel" class="account-member-panel" hidden>
+      <div class="account-profile-card">
         <div class="user-area" id="homeUserArea" hidden>
           <div id="userProfile" class="user-profile" hidden>
-            <img id="userAvatar" src="" alt="User">
+            <img id="userAvatar" src="" alt="帳號頭像">
             <div id="userDropdown" class="user-dropdown" hidden>
               <div class="dropdown-header">
                 <span id="userName">載入中...</span>
                 <span id="userEmail" class="text-muted">...</span>
               </div>
               <button id="logoutBtn" class="dropdown-item">登出</button>
-              <button id="deleteAccountBtn" class="dropdown-item danger">刪除帳號</button>
+              <button id="deleteAccountBtn" class="dropdown-item danger">註銷帳號</button>
             </div>
           </div>
         </div>
-        <div><strong>帳號資訊</strong><p class="share-info">點擊頭像可開啟帳號選單。</p></div>
+        <div class="account-profile-copy">
+          <strong id="accountProfileTitle">帳號資訊</strong>
+          <p class="share-info">目前登入的 Google 帳號</p>
+        </div>
       </div>
-      <p class="share-info">個人歌單與登入資料會依照原有帳號同步機制保存。</p>
+      <div class="account-actions">
+        <button id="accountSwitchBtn" class="btn-block secondary" type="button">切換 Google 帳號</button>
+        <button id="accountLogoutBtn" class="btn-block secondary" type="button">登出</button>
+        <button id="deleteAccountBtn" class="btn-block danger" type="button">註銷帳號</button>
+      </div>
+      <p class="account-delete-note">註銷會永久刪除這個帳號擁有的個人資料，且無法復原。</p>
     </section>
   </div>
 </main>
@@ -469,8 +477,18 @@ try {
   const auth = getAuth(app);
   const db = initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
   const provider = new GoogleAuthProvider();
+  function switchGoogleAccount() {
+    const switchProvider = new GoogleAuthProvider();
+    switchProvider.setCustomParameters({ prompt: "select_account" });
+    return signInWithPopup(auth, switchProvider).catch((error) => {
+      if (error.code === "auth/popup-blocked") {
+        return signInWithRedirect(auth, switchProvider);
+      }
+      throw error;
+    });
+  }
 
-  window.firebaseAuth = { auth, provider, signInWithPopup, signOut, onAuthStateChanged, deleteUser, signInWithRedirect, reauthenticateWithPopup };
+  window.firebaseAuth = { auth, provider, signInWithPopup, signOut, onAuthStateChanged, deleteUser, signInWithRedirect, reauthenticateWithPopup, switchGoogleAccount };
   window.firebaseDB = { db, doc, setDoc, getDoc, deleteDoc, onSnapshot, collection, query, where, getDocs, limit, orderBy };
 
   window.dispatchEvent(new Event('firebaseReady'));

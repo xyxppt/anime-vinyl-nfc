@@ -2495,13 +2495,95 @@
     });
   }
 
-  function triggerLogout() {
+  async function triggerLogout() {
     if (!window.firebaseAuth) return;
     clearTimeout(autoSaveTimer);
-    var pending = (isDirty && currentUser) ? saveDraftToCloud(true) : Promise.resolve();
-    pending.then(function () { window.firebaseAuth.signOut(window.firebaseAuth.auth); });
-    toast('已登出');
-    location.hash = '#home';
+    try {
+      if (isDirty && currentUser) await saveDraftToCloud(true);
+      await window.firebaseAuth.signOut(window.firebaseAuth.auth);
+      location.hash = '#home';
+      toast('已安全登出');
+    } catch (error) {
+      toast('登出失敗：' + (error.message || error.code || '請稍後再試'));
+    }
+  }
+
+  function triggerAccountSwitch() {
+    if (!window.firebaseAuth || !window.firebaseAuth.switchGoogleAccount) {
+      toast('帳號切換功能尚未載入，請稍後再試');
+      return;
+    }
+    window.firebaseAuth.switchGoogleAccount().catch(function (error) {
+      if (error.code !== 'auth/popup-closed-by-user' && error.code !== 'auth/cancelled-popup-request') {
+        toast('切換帳號失敗：' + (error.message || error.code || '請稍後再試'));
+      }
+    });
+  }
+
+  async function deleteOwnedDocuments(collectionName, ownerField, uid) {
+    var q = dbAPI.query(
+      dbAPI.collection(dbAPI.db, collectionName),
+      dbAPI.where(ownerField, '==', uid)
+    );
+    var snap = await dbAPI.getDocs(q);
+    var deletions = [];
+    snap.forEach(function (item) {
+      deletions.push(dbAPI.deleteDoc(item.ref));
+    });
+    return deletions;
+  }
+
+  async function executeAccountDeletion() {
+    if (!currentUser || !window.firebaseAuth || !window.firebaseDB) return;
+    var authAPI = window.firebaseAuth;
+    dbAPI = window.firebaseDB;
+    var userToDelete = currentUser;
+    var uid = userToDelete.uid;
+    var button = $('deleteAccountBtn');
+    if (button) button.disabled = true;
+
+    if (unsubscribeSnapshot) { unsubscribeSnapshot(); unsubscribeSnapshot = null; }
+    clearTimeout(autoSaveTimer);
+    isDirty = false;
+
+    try {
+      await authAPI.reauthenticateWithPopup(userToDelete, authAPI.provider);
+
+      // 先完成所有讀取，再開始刪除，避免因讀取權限不足而誤刪部分資料。
+      var owned = await Promise.all([
+        deleteOwnedDocuments('shared', 'owner', uid),
+        deleteOwnedDocuments('explore_playlists', 'ownerUid', uid),
+        deleteOwnedDocuments('reports', 'reporter', uid)
+      ]);
+
+      var deletions = []
+        .concat(owned[0], owned[1], owned[2])
+        .concat([
+          dbAPI.deleteDoc(dbAPI.doc(dbAPI.db, 'playlists', uid)),
+          dbAPI.deleteDoc(dbAPI.doc(dbAPI.db, 'users', uid))
+        ]);
+
+      await Promise.all(deletions);
+      await authAPI.deleteUser(userToDelete);
+
+      try {
+        localStorage.removeItem(LS_BASE + ':' + uid);
+        localStorage.removeItem(LS_BASE + ':' + uid + ':history');
+      } catch (storageError) {
+        console.warn('本機個人資料清理未完成', storageError);
+      }
+      toast('帳號與可確認屬於你的個人資料已註銷');
+      location.hash = '#home';
+    } catch (error) {
+      if (currentUser && currentUser.uid === uid) {
+        listenDraftFromCloud();
+      }
+      if (error.code !== 'auth/popup-closed-by-user' && error.code !== 'auth/cancelled-popup-request') {
+        toast('註銷未完成：' + (error.message || error.code || '請稍後再試') + '。帳號可能仍存在，請勿假設已完成。', 6500);
+      }
+    } finally {
+      if (button) button.disabled = false;
+    }
   }
 
   function updateAuthUI(user) {
@@ -2537,7 +2619,7 @@
       if ($('userAvatarPlay')) $('userAvatarPlay').src = avatarUrl;
       
       if ($('userName')) $('userName').textContent = nameStr;
-      if ($('userEmail')) $('userEmail').textContent = (user.email || '') + ' · UID: ' + user.uid;
+      if ($('userEmail')) $('userEmail').textContent = user.email || 'Google 帳號';
       if ($('userNamePlay')) $('userNamePlay').textContent = nameStr;
       
       if ($('backLink')) $('backLink').hidden = false;
@@ -2605,41 +2687,26 @@
       });
     });
 
+    if ($('accountSwitchBtn')) $('accountSwitchBtn').addEventListener('click', triggerAccountSwitch);
+    if ($('accountLogoutBtn')) $('accountLogoutBtn').addEventListener('click', triggerLogout);
+
     if ($('deleteAccountBtn')) $('deleteAccountBtn').addEventListener('click', function(e) {
       e.stopPropagation();
       if ($('userDropdown')) $('userDropdown').hidden = true;
-      if (!confirm('確定要刪除帳號嗎？這會永久刪除你的所有雲端歌單，且無法復原！')) return;
-      
-      if (currentUser && window.firebaseAuth && window.firebaseDB) {
-        var authAPI = window.firebaseAuth;
-        var dbAPI = window.firebaseDB;
-        var uid = currentUser.uid;
-        
-        if (unsubscribeSnapshot) { unsubscribeSnapshot(); unsubscribeSnapshot = null; }
-        clearTimeout(autoSaveTimer);
-        var docRef = dbAPI.doc(dbAPI.db, 'playlists', uid);
-        authAPI.reauthenticateWithPopup(currentUser, authAPI.provider)
-          .then(function () {
-            return Promise.all(state.playlists.filter(function (p) { return p.shareId; }).map(function (p) {
-              return Promise.all(['shared', 'explore_playlists'].map(function (col) {
-                return dbAPI.deleteDoc(dbAPI.doc(dbAPI.db, col, p.shareId)).catch(function () {});
-              }));
-            }));
-          })
-          .then(function () { return dbAPI.deleteDoc(docRef); })
-          .then(function () { return authAPI.deleteUser(currentUser); })
-          .then(function () {
-            toast('帳號已刪除');
-            try { localStorage.removeItem(LS_KEY); } catch (e) {}
-            location.hash = '#home';
-          })
-          .catch(function (error) {
-            listenDraftFromCloud();
-            if (error.code !== 'auth/popup-closed-by-user' && error.code !== 'auth/cancelled-popup-request') {
-              toast('刪除失敗：' + error.message);
-            }
-          });
+      if (!currentUser) return;
+      var confirmed = confirm(
+        '即將永久註銷這個 Anime Vinyl 帳號。\n\n' +
+        '將清除：個人歌單、播放紀錄、由此帳號建立的分享／廣場歌單、檢舉紀錄與帳號個人資料。\n' +
+        '不會刪除其他使用者的資料。此操作無法復原。\n\n' +
+        '確定要繼續嗎？'
+      );
+      if (!confirmed) return;
+      var phrase = prompt('最後確認：請輸入「註銷」才會繼續。');
+      if (phrase !== '註銷') {
+        toast('已取消註銷');
+        return;
       }
+      executeAccountDeletion();
     });
   }
 
