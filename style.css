@@ -726,3 +726,60 @@ body.bottom-nav-mode #pwaInstallBtn { bottom:calc(82px + env(safe-area-inset-bot
 }
 
 body:has(#viewPoster:not([hidden])) #bottomNav { display:none !important; }
+
+
+/* ============ 我的：帳號管理 ============ */
+.account-member-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.account-profile-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--border-color, rgba(120, 90, 60, .22));
+  border-radius: 16px;
+  background: var(--card-bg, rgba(255, 248, 235, .72));
+}
+.account-profile-card .user-area,
+.account-profile-card .user-profile {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+}
+.account-profile-card .user-profile > img {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.account-profile-copy {
+  min-width: 0;
+}
+.account-profile-copy strong {
+  display: block;
+  color: var(--text-color, inherit);
+  overflow-wrap: anywhere;
+}
+.account-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.account-actions .btn-block {
+  min-height: 46px;
+}
+.account-actions .danger {
+  color: #d17a70;
+  background: transparent;
+  border-color: rgba(209, 122, 112, .5);
+  box-shadow: none;
+}
+.account-delete-note {
+  margin: 0;
+  color: var(--muted-color, #8b7763);
+  font-size: .85rem;
+  line-height: 1.6;
+}
