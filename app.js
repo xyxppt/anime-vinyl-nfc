@@ -1008,6 +1008,15 @@
       toast('請先登入才能複製歌單');
       return;
     }
+    var sourceId = String(item._id || item.id || '');
+    var alreadyCopied = state.playlists.find(function (p) {
+      return p.sourceShareId === sourceId && p.sourceOwnerUid === item.ownerUid;
+    });
+    if (alreadyCopied) {
+      toast('你已經收藏過這份歌單了，已為你開啟原本的收藏副本');
+      location.hash = '#edit/' + alreadyCopied.id;
+      return;
+    }
     var newPl = createEmptyPlaylist(item.name ? item.name + ' (來自廣場)' : '複製的歌單');
     newPl.songs = (item.songs || []).map(function (x) {
       return {
@@ -1019,11 +1028,85 @@
       };
     });
     newPl.customStyle = item.customStyle || {};
+    newPl.sourceShareId = sourceId;
+    newPl.sourceOwnerUid = item.ownerUid || '';
+    newPl.sourceUpdatedAt = item.updatedAt || '';
+    newPl.sourceSongIds = newPl.songs.map(function (song) { return song.videoId; }).filter(Boolean);
     state.playlists.push(newPl);
     saveDraft();
     saveDraftToCloud(true);
     toast('🎉 已成功複製到你的歌單');
     location.hash = '#edit/' + newPl.id;
+  }
+
+  async function syncCopiedPlaylistFromSource(pl, button) {
+    if (!currentUser || !dbAPI || !pl || !pl.sourceShareId) return;
+    if (button) button.disabled = true;
+    try {
+      var snap = await dbAPI.getDoc(dbAPI.doc(dbAPI.db, 'explore_playlists', pl.sourceShareId));
+      if (!snap.exists()) {
+        toast('原公開歌單已下架或不存在；你的個人收藏不受影響。');
+        return;
+      }
+      var source = snap.data() || {};
+      if (pl.sourceOwnerUid && source.ownerUid && source.ownerUid !== pl.sourceOwnerUid) {
+        toast('來源分享者資料不一致，為保護你的歌單，已停止同步。');
+        return;
+      }
+      var sourceSongs = (source.songs || []).filter(function (song) { return song && parseVideoId(song.videoId); });
+      var localSongs = Array.isArray(pl.songs) ? pl.songs : [];
+      var localByVideo = {};
+      localSongs.forEach(function (song) {
+        var id = song && song.videoId;
+        if (id && !localByVideo[id]) localByVideo[id] = song;
+      });
+      var added = sourceSongs.filter(function (song) { return !localByVideo[song.videoId]; }).length;
+      var changed = sourceSongs.filter(function (song) {
+        var local = localByVideo[song.videoId];
+        return local && ['anime', 'title', 'artist', 'cover'].some(function (key) {
+          return String(local[key] || '') !== String(song[key] || '');
+        });
+      }).length;
+      var sourceVersion = source.updatedAt || '';
+      if (!added && !changed && String(pl.sourceUpdatedAt || '') === String(sourceVersion)) {
+        toast('這份收藏已經是最新內容。');
+        return;
+      }
+      var message = '原分享歌單有更新。\n新增歌曲：' + added + ' 首\n內容有變更：' + changed + ' 首\n\n同步後會更新相同 Video ID 的歌曲並加入新歌曲；你自行新增的歌曲會保留，原分享刪除的歌曲也不會自動從你的收藏移除。\n\n要繼續嗎？';
+      if (!confirm(message)) return;
+
+      var merged = localSongs.map(function (song) {
+        var sourceSong = sourceSongs.find(function (candidate) { return candidate.videoId && candidate.videoId === song.videoId; });
+        if (!sourceSong) return song;
+        var updated = Object.assign({}, song);
+        ['anime', 'title', 'artist', 'cover'].forEach(function (key) { updated[key] = sourceSong[key] || ''; });
+        return updated;
+      });
+      sourceSongs.forEach(function (sourceSong) {
+        if (!localByVideo[sourceSong.videoId]) {
+          merged.push({
+            anime: sourceSong.anime || '',
+            title: sourceSong.title || '',
+            artist: sourceSong.artist || '',
+            videoId: sourceSong.videoId || '',
+            cover: sourceSong.cover || ''
+          });
+        }
+      });
+      pl.songs = merged;
+      pl.sourceUpdatedAt = sourceVersion;
+      pl.sourceSongIds = sourceSongs.map(function (song) { return song.videoId; }).filter(Boolean);
+      pl.sourceName = source.name || pl.sourceName || '';
+      pl.updatedAt = new Date().toISOString();
+      saveDraft();
+      markDirty();
+      renderEditor();
+      toast('已完成同步；你的個人歌單仍是獨立副本。');
+    } catch (e) {
+      toast('同步失敗：' + (e.code || e.message));
+    } finally {
+      if (button && button.isConnected) button.disabled = false;
+    }
   }
 
   function bindExploreControls() {
@@ -1205,6 +1288,20 @@
     pl.songs.forEach(function (song, index) {
       list.appendChild(buildSongCard(song, index));
     });
+
+    var oldSync = document.getElementById('syncSourcePlaylistBtn');
+    if (oldSync) oldSync.remove();
+    if (pl.sourceShareId && currentUser) {
+      var syncBtn = document.createElement('button');
+      syncBtn.id = 'syncSourcePlaylistBtn';
+      syncBtn.type = 'button';
+      syncBtn.className = 'btn-block ghost';
+      syncBtn.style.marginTop = '12px';
+      syncBtn.textContent = '🔄 比對並同步原分享歌單';
+      syncBtn.addEventListener('click', function () { syncCopiedPlaylistFromSource(pl, syncBtn); });
+      var addBtn = $('addSongBtn');
+      if (addBtn && addBtn.parentNode) addBtn.parentNode.insertBefore(syncBtn, addBtn);
+    }
   }
 
   function markDirty() {
