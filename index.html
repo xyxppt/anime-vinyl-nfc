@@ -192,23 +192,23 @@
       <p class="guest-desc">登入後即可同步歌單、管理個人收藏與帳號設定。</p>
       <button class="btn-block primary" id="accountLoginBtn" type="button">使用 Google 登入</button>
     </section>
-    <section id="accountMemberPanel" hidden>
-      <div class="share-box" style="display:flex;align-items:center;gap:14px;">
+    <section id="accountMemberPanel" class="account-member-panel" hidden>
+      <div class="account-profile-card">
         <div class="user-area" id="homeUserArea" hidden>
-          <div id="userProfile" class="user-profile" hidden>
-            <img id="userAvatar" src="" alt="User">
-            <div id="userDropdown" class="user-dropdown" hidden>
-              <div class="dropdown-header">
-                <span id="userName">載入中...</span>
-                <span id="userEmail" class="text-muted">...</span>
-              </div>
-              <button id="logoutBtn" class="dropdown-item">登出</button>
-              <button id="deleteAccountBtn" class="dropdown-item danger">刪除帳號</button>
-            </div>
+          <div id="userProfile" class="user-profile account-avatar" hidden>
+            <img id="userAvatar" src="" alt="帳號頭像">
           </div>
         </div>
-        <div><strong>帳號資訊</strong><p class="share-info">點擊頭像可開啟帳號選單。</p></div>
+        <div class="account-identity">
+          <strong id="userName">載入中...</strong>
+          <p id="userEmail" class="text-muted">...</p>
+        </div>
       </div>
+      <div class="account-actions">
+        <button id="logoutBtn" class="account-action-btn" type="button">登出</button>
+        <button id="deleteAccountBtn" class="account-action-btn danger" type="button">刪除帳號</button>
+      </div>
+      <div id="accountAdminActions" class="account-admin-actions" hidden></div>
       <p class="share-info">個人歌單與登入資料會依照原有帳號同步機制保存。</p>
     </section>
   </div>
