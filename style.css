@@ -726,3 +726,26 @@ body.bottom-nav-mode #pwaInstallBtn { bottom:calc(82px + env(safe-area-inset-bot
 }
 
 body:has(#viewPoster:not([hidden])) #bottomNav { display:none !important; }
+
+
+/* ===== 我的帳號頁面：直接顯示帳號與操作 ===== */
+.account-member-panel { display:flex; flex-direction:column; gap:16px; }
+.account-profile-card { display:flex; align-items:center; gap:14px; padding:18px; border:1px solid rgba(255,255,255,.1); border-radius:16px; background:rgba(255,255,255,.035); }
+.account-avatar { width:58px; height:58px; flex:0 0 58px; border-radius:50%; overflow:hidden; }
+.account-avatar img { width:100%; height:100%; object-fit:cover; }
+.account-identity { min-width:0; display:flex; flex-direction:column; gap:5px; overflow-wrap:anywhere; }
+.account-identity strong { color:var(--text-main); font-size:17px; }
+.account-identity p { margin:0; font-size:12px; }
+.account-actions, .account-admin-actions { display:flex; flex-direction:column; gap:10px; }
+.account-action-btn { width:100%; min-height:48px; border:1px solid rgba(255,255,255,.14); border-radius:12px; background:rgba(255,255,255,.05); color:var(--text-main); font:inherit; font-weight:700; cursor:pointer; }
+.account-action-btn.danger { border-color:rgba(255,100,100,.35); color:#ff9999; }
+.account-admin-actions { border-top:1px solid rgba(255,255,255,.1); padding-top:14px; }
+.account-admin-actions .admin-entry { width:100%; min-height:46px; margin:0; border-radius:12px; font-size:14px; }
+.fm-report-tabs { margin:8px 0 12px; }
+.fm-report-list { display:flex; flex-direction:column; gap:12px; }
+.fm-report-card { padding:13px; border:1px solid rgba(255,255,255,.12); border-radius:12px; background:rgba(255,255,255,.035); }
+.fm-report-name { display:block; margin-bottom:8px; color:#fff; font-size:15px; }
+.fm-report-meta, .fm-report-detail { margin:5px 0; color:rgba(255,255,255,.78); font-size:13px; line-height:1.5; overflow-wrap:anywhere; }
+.fm-report-detail { padding:9px; border-radius:8px; background:rgba(255,255,255,.06); }
+.fm-report-empty { padding:18px 0; text-align:center; }
+.fm-admin-reports .fm-box { max-height:88dvh; }
