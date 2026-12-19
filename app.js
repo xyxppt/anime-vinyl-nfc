@@ -173,16 +173,140 @@
     document.body.appendChild(overlay);
   }
 
+  function openReportManagement() {
+    if (!isAdminUser() || !dbAPI) return;
+    var existing = document.querySelector('.fm-admin-reports');
+    if (existing) return;
+    var overlay = fmEl('div', 'fm-overlay fm-admin-reports');
+    var box = fmEl('div', 'fm-box fm-wide');
+    box.appendChild(fmEl('h3', '', '🚩 檢舉處理'));
+    box.appendChild(fmEl('p', 'fm-hint', '查看音樂廣場收到的檢舉。舊資料會自動列入待處理；忽略或完成處置後會移到已處理。'));
+    var tabs = fmEl('div', 'fm-actions left fm-report-tabs');
+    var pendingBtn = fmEl('button', 'fm-btn', '待處理');
+    var doneBtn = fmEl('button', 'fm-btn ghost', '已處理');
+    pendingBtn.type = doneBtn.type = 'button';
+    tabs.appendChild(pendingBtn); tabs.appendChild(doneBtn); box.appendChild(tabs);
+    var list = fmEl('div', 'fm-report-list');
+    box.appendChild(list);
+    var foot = fmEl('div', 'fm-actions');
+    var closeBtn = fmEl('button', 'fm-btn ghost', '關閉'); closeBtn.type = 'button';
+    closeBtn.addEventListener('click', function () { overlay.remove(); });
+    foot.appendChild(closeBtn); box.appendChild(foot);
+    overlay.appendChild(box); document.body.appendChild(overlay);
+    overlay.addEventListener('click', function(e){ if(e.target===overlay) overlay.remove(); });
+
+    var activeTab = 'pending';
+    function setTab(tab) {
+      activeTab = tab;
+      pendingBtn.className = 'fm-btn' + (tab === 'pending' ? '' : ' ghost');
+      doneBtn.className = 'fm-btn' + (tab === 'done' ? '' : ' ghost');
+      loadReports();
+    }
+    pendingBtn.addEventListener('click', function(){ setTab('pending'); });
+    doneBtn.addEventListener('click', function(){ setTab('done'); });
+
+    function loadReports() {
+      list.textContent = '正在載入檢舉資料…';
+      dbAPI.getDocs(dbAPI.collection(dbAPI.db, 'reports')).then(function(snap) {
+        if (!isAdminUser() || !overlay.parentNode) return;
+        var reports = [];
+        snap.forEach(function(docSnap) {
+          var d = docSnap.data() || {};
+          d._id = docSnap.id;
+          d._status = d.status || 'pending';
+          reports.push(d);
+        });
+        reports.sort(function(a,b){ return Number(b.at || 0) - Number(a.at || 0); });
+        var shown = reports.filter(function(r) {
+          return activeTab === 'pending' ? (r._status === 'pending' || r._status === 'reviewing') : (r._status !== 'pending' && r._status !== 'reviewing');
+        });
+        list.textContent = '';
+        if (!shown.length) {
+          list.appendChild(fmEl('p', 'fm-hint fm-report-empty', activeTab === 'pending' ? '目前沒有待處理的檢舉。' : '目前沒有已處理的檢舉。'));
+          return;
+        }
+        shown.forEach(function(report) {
+          var card = fmEl('section', 'fm-report-card');
+          card.appendChild(fmEl('strong', 'fm-report-name', report.name || '未命名歌單'));
+          card.appendChild(fmEl('p', 'fm-report-meta', '檢舉原因：' + (report.reason || '未提供')));
+          card.appendChild(fmEl('p', 'fm-report-meta', '檢舉者 UID：' + (report.reporter || '未知')));
+          card.appendChild(fmEl('p', 'fm-report-meta', '目標 ID：' + report.target));
+          card.appendChild(fmEl('p', 'fm-report-meta', '提交時間：' + (report.at ? new Date(Number(report.at)).toLocaleString() : '未知')));
+          if (report.adminNote) card.appendChild(fmEl('p', 'fm-report-meta', '管理備註：' + report.adminNote));
+          var actions = fmEl('div', 'fm-actions left');
+          if (activeTab === 'pending') {
+            var inspect = fmEl('button', 'fm-btn ghost', '查看歌單資料'); inspect.type = 'button';
+            inspect.addEventListener('click', function() {
+              inspect.disabled = true;
+              dbAPI.getDoc(dbAPI.doc(dbAPI.db, 'explore_playlists', String(report.target || ''))).then(function(ds) {
+                var info = ds.exists() ? ds.data() : null;
+                var detail = info ? ('分享者：' + (info.ownerName || '未知') + '；歌曲數：' + ((info.songs || []).length) + '；歌曲：' + (info.songs || []).slice(0,8).map(function(s){return s.title || '未命名歌曲';}).join('、')) : '這份公開歌單目前已不存在。';
+                card.appendChild(fmEl('p', 'fm-report-detail', detail));
+              }).catch(function(e){ toast('讀取歌單失敗：' + (e.code || e.message)); })
+                .then(function(){ inspect.disabled = false; });
+            });
+            var dismiss = fmEl('button', 'fm-btn ghost', '忽略檢舉'); dismiss.type = 'button';
+            dismiss.addEventListener('click', function(){ updateReport(report, 'dismissed', 'dismiss'); });
+            var resolve = fmEl('button', 'fm-btn', '標記已處理'); resolve.type = 'button';
+            resolve.addEventListener('click', function(){ updateReport(report, 'actioned', 'reviewed'); });
+            var remove = fmEl('button', 'fm-btn ghost', '下架歌單並結案'); remove.type = 'button';
+            remove.addEventListener('click', function(){
+              if (!confirm('確定要將這份公開歌單下架並結案嗎？這不會刪除分享者的個人歌單，也不會影響其他人已複製的歌單。')) return;
+              remove.disabled = true;
+              dbAPI.deleteDoc(dbAPI.doc(dbAPI.db, 'explore_playlists', String(report.target || '')))
+                .then(function(){ return updateReport(report, 'actioned', 'unpublish'); })
+                .catch(function(e){ remove.disabled = false; toast('下架失敗：' + (e.code || e.message)); });
+            });
+            actions.appendChild(inspect); actions.appendChild(dismiss); actions.appendChild(resolve); actions.appendChild(remove);
+          } else {
+            card.appendChild(fmEl('p', 'fm-report-meta', '處理結果：' + (report.status === 'dismissed' ? '已忽略' : report.action === 'unpublish' ? '已下架' : '已標記處理')));
+            card.appendChild(fmEl('p', 'fm-report-meta', '處理時間：' + (report.reviewedAt ? new Date(Number(report.reviewedAt)).toLocaleString() : '未記錄')));
+          }
+          card.appendChild(actions); list.appendChild(card);
+        });
+      }).catch(function(e) {
+        list.textContent = '讀取失敗：' + (e.code || e.message);
+      });
+    }
+    function updateReport(report, status, action) {
+      var ref = dbAPI.doc(dbAPI.db, 'reports', report._id);
+      return dbAPI.setDoc(ref, {
+        status: status,
+        action: action,
+        reviewedBy: currentUser.uid,
+        reviewedAt: Date.now()
+      }, { merge: true }).then(function(){
+        toast('檢舉處理狀態已更新');
+        loadReports();
+      }).catch(function(e){ toast('更新失敗：' + (e.code || e.message)); });
+    }
+    setTab('pending');
+  }
+
   function renderAdminEntry() {
-    var old = $('adminEntryBtn');
-    if (!isAdminUser()) { if (old) old.remove(); return; }
-    if (old) return;
-    var anchor = $('userEmail');
-    if (!anchor || !anchor.parentNode) return;
-    var b = fmEl('button', 'admin-entry', '🛠 管理員面板');
-    b.id = 'adminEntryBtn'; b.type = 'button';
-    b.addEventListener('click', openAdminPanel);
-    anchor.parentNode.insertBefore(b, anchor.nextSibling);
+    var wrap = $('accountAdminActions');
+    var oldPanel = $('adminEntryBtn');
+    var oldReports = $('reportEntryBtn');
+    if (!isAdminUser()) {
+      if (oldPanel) oldPanel.remove();
+      if (oldReports) oldReports.remove();
+      if (wrap) wrap.hidden = true;
+      return;
+    }
+    if (!wrap) return;
+    wrap.hidden = false;
+    if (!oldPanel) {
+      var panel = fmEl('button', 'admin-entry', '🛠 管理員面板');
+      panel.id = 'adminEntryBtn'; panel.type = 'button';
+      panel.addEventListener('click', openAdminPanel);
+      wrap.appendChild(panel);
+    }
+    if (!oldReports) {
+      var reports = fmEl('button', 'admin-entry report-entry', '🚩 檢舉處理');
+      reports.id = 'reportEntryBtn'; reports.type = 'button';
+      reports.addEventListener('click', openReportManagement);
+      wrap.appendChild(reports);
+    }
   }
   var playHistory = [];
   var unsubscribeSnapshot = null; 
