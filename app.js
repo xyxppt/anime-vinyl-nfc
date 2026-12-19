@@ -261,6 +261,23 @@
           } else {
             card.appendChild(fmEl('p', 'fm-report-meta', '處理結果：' + (report.status === 'dismissed' ? '已忽略' : report.action === 'unpublish' ? '已下架' : '已標記處理')));
             card.appendChild(fmEl('p', 'fm-report-meta', '處理時間：' + (report.reviewedAt ? new Date(Number(report.reviewedAt)).toLocaleString() : '未記錄')));
+            var deleteReportBtn = fmEl('button', 'fm-btn ghost', '刪除檢舉紀錄');
+            deleteReportBtn.type = 'button';
+            deleteReportBtn.addEventListener('click', function() {
+              if (!isAdminUser() || activeTab !== 'done') return;
+              if (!confirm('確定要永久刪除這筆已處理的檢舉紀錄嗎？只會刪除檢舉資料，不會刪除歌單或影響任何使用者的帳號與歌曲副本。')) return;
+              deleteReportBtn.disabled = true;
+              dbAPI.deleteDoc(dbAPI.doc(dbAPI.db, 'reports', report._id))
+                .then(function() {
+                  toast('已刪除這筆檢舉紀錄');
+                  loadReports();
+                })
+                .catch(function(e) {
+                  deleteReportBtn.disabled = false;
+                  toast('刪除失敗：' + (e.code || e.message));
+                });
+            });
+            actions.appendChild(deleteReportBtn);
           }
           card.appendChild(actions); list.appendChild(card);
         });
