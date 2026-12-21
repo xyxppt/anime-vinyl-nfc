@@ -22,7 +22,7 @@ export function packPayload(pl) {
     return mini;
   }
 
-function unpackPayload(mini) {
+export function unpackPayload(mini) {
     var out = { 
       name: mini.n || '未命名歌單', 
       customStyle: mini.cs || {},
