@@ -2127,8 +2127,8 @@
   var MODES = [['off', '➡️ 順序'], ['all', '🔁 循環'], ['one', '🔂 單曲'], ['shuffle', '🔀 隨機']];
   var playMode = 'off';
   var SLEEP_OPTS = [0, 15, 30, 60], sleepIdx = 0, sleepAt = 0, sleepTick = null;
-  var ACCENTS = [['青', '#00e5ff'], ['櫻', '#ff6fb5'], ['紫', '#a78bfa'], ['琥珀', '#ffb020'], ['薄荷', '#34d399'], ['紅蓮', '#ff4757']];
-  var THEME_DEFAULT = { accent: '#00e5ff' };
+  var ACCENTS = [['琥珀', '#e8c47a'], ['青', '#00e5ff'], ['櫻', '#ff6fb5'], ['紫', '#a78bfa'], ['薄荷', '#34d399'], ['紅蓮', '#ff4757']];
+  var THEME_DEFAULT = { accent: '#e8c47a' };
   var theme = Object.assign({}, THEME_DEFAULT);
 
   function pickNext(auto) {
