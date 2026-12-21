@@ -20,13 +20,13 @@ export function fmtTime(sec) {
 export function parseVideoId(input) {
   var s = String(input || '').trim();
   if (!s) return '';
-  if (/^[\\w-]{11}$/.test(s)) return s;
-  var m = s.match(/(?:v=|youtu\\.be\\/|embed\\/|shorts\\/)([\\w-]{11})/);
+  if (/^[\w-]{11}$/.test(s)) return s;
+  var m = s.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([\w-]{11})/);
   return m ? m[1] : '';
 }
 
 export function thumbOf(song) {
-  if (song && song.cover && /^https?:\\/\\//i.test(song.cover)) return song.cover;
+  if (song && song.cover && /^https?:\/\//i.test(song.cover)) return song.cover;
   var vid = parseVideoId(song ? song.videoId : '');
   if (vid) return 'https://i.ytimg.com/vi/' + vid + '/mqdefault.jpg';
   return '';
