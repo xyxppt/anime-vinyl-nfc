@@ -701,6 +701,14 @@
       isDirty = false;
     }
 
+    // #poster and #poster/... are owned by poster.js; stop playback as Home routing did before.
+    if (hash === '#poster' || hash.indexOf('#poster/') === 0) {
+      stopPlayback();
+      setSleep(0);
+      resetVinylCustomStyle();
+      return;
+    }
+
     if (hash === '#playlists') {
       showPlaylistsView();
       return;
@@ -947,7 +955,7 @@
           if (item.ownerUid === currentUser.uid) {
             var del = document.createElement('button');
             del.type = 'button'; del.className = 'icon-btn danger'; del.textContent = '🗑';
-            del.title = '從廣場下架'; add.setAttribute('aria-label', '從探索廣場下架');
+            del.title = '從廣場下架'; del.setAttribute('aria-label', '從探索廣場下架');
             del.addEventListener('click', function () { unpublishExplore(item, row); });
             box.appendChild(del);
           } else {
@@ -2113,33 +2121,59 @@
     if (!sec || !list) return;
     list.innerHTML = '';
     var shown = 0;
+
     TEMPLATES.forEach(function (t) {
-      var songs = t.songs.filter(function (x) { return parseVideoId(x.videoId); });
-      if (!songs.length) return;
+      var allSongs = Array.isArray(t.songs) ? t.songs : [];
+      var playableSongs = allSongs.filter(function (x) { return parseVideoId(x.videoId); });
       shown++;
+
       var row = document.createElement('div');
       row.className = 'playlist-card';
-      row.innerHTML = '<a class="pc-left"><span class="hist-cover"></span><span class="pc-info"><span class="pc-title">' + esc(t.name) +
-        '</span><span class="pc-meta">' + songs.length + ' 首 · 點擊試聽</span></span></a>' +
-        (currentUser ? '<button type="button" class="icon-btn" aria-label="複製到我的歌單" title="複製到我的歌單">＋</button>' : '');
-      row.querySelector('a').setAttribute('href', '#play/' + encodePlaylist({ name: t.name, songs: songs }));
-      var u = thumbOf(songs[0]);
-      if (u) row.querySelector('.hist-cover').style.backgroundImage = 'url("' + u.replace(/"/g, '%22') + '")';
+
+      var info = '<span class="hist-cover"></span><span class="pc-info"><span class="pc-title">' + esc(t.name) +
+        '</span><span class="pc-meta">' +
+        (playableSongs.length
+          ? playableSongs.length + ' 首可播放 · 點擊試聽'
+          : allSongs.length + ' 首 · 等待補上 YouTube 影片 ID') +
+        '</span></span>';
+
+      if (playableSongs.length) {
+        row.innerHTML = '<a class="pc-left" href="#play/' +
+          encodePlaylist({ name: t.name, songs: playableSongs }) + '">' + info + '</a>' +
+          (currentUser ? '<button type="button" class="icon-btn" aria-label="複製到我的歌單" title="複製到我的歌單">＋</button>' : '');
+        var u = thumbOf(playableSongs[0]);
+        if (u) row.querySelector('.hist-cover').style.backgroundImage = 'url("' + u.replace(/"/g, '%22') + '")';
+      } else {
+        row.innerHTML = '<div class="pc-left" aria-disabled="true">' + info + '</div>' +
+          (currentUser ? '<button type="button" class="icon-btn" aria-label="複製到我的歌單" title="複製到我的歌單">＋</button>' : '');
+      }
+
       var btn = row.querySelector('button');
       if (btn) btn.addEventListener('click', function () {
         var pl = createEmptyPlaylist(t.name);
-        pl.songs = songs.map(function (x) { return { anime: x.anime || '', title: x.title || '', artist: x.artist || '', videoId: x.videoId, cover: x.cover || '' }; });
+        pl.songs = allSongs.map(function (x) {
+          return {
+            anime: x.anime || '',
+            title: x.title || '',
+            artist: x.artist || '',
+            videoId: x.videoId || '',
+            cover: x.cover || ''
+          };
+        });
         state.playlists.push(pl);
-        saveDraft(); saveDraftToCloud(true);
-        toast('已複製到我的歌單');
+        saveDraft();
+        saveDraftToCloud(true);
+        toast('已複製範本；補上 YouTube 影片 ID 後即可播放');
         location.hash = '#edit/' + pl.id;
       });
+
       list.appendChild(row);
     });
+
     sec.hidden = !shown;
   }
 
-  /* ============ 主題顏色設定 ============ */
+    /* ============ 主題顏色設定 ============ */
   var MODES = [['off', '➡️ 順序'], ['all', '🔁 循環'], ['one', '🔂 單曲'], ['shuffle', '🔀 隨機']];
   var playMode = 'off';
   var SLEEP_OPTS = [0, 15, 30, 60], sleepIdx = 0, sleepAt = 0, sleepTick = null;
@@ -2397,6 +2431,21 @@
   }
 
   /* ============ 自訂唱片風格模組與綁定 ============ */
+  function persistPlaybackCustomStyle() {
+    var ownerPlaylist = previewFromId
+      ? state.playlists.find(function (item) { return item.id === previewFromId; })
+      : null;
+
+    if (ownerPlaylist && playlist) {
+      currentPlaylistId = ownerPlaylist.id;
+      ownerPlaylist.customStyle = Object.assign({}, playlist.customStyle || {});
+      markDirty();
+      return;
+    }
+
+    saveDraft();
+  }
+
   function bindVinylStyleModal() {
     var modal = $('vinylStyleModal');
     var btn = $('themeBtnPlay');
@@ -2431,7 +2480,7 @@
         if (!playlist.customStyle) playlist.customStyle = {};
         playlist.customStyle.vinylColor = e.target.value;
         applyVinylCustomStyle(playlist.customStyle);
-        saveDraft();
+        persistPlaybackCustomStyle();
       });
     }
 
@@ -2440,7 +2489,7 @@
         if (!playlist.customStyle) playlist.customStyle = {};
         playlist.customStyle.centerColor = e.target.value;
         renderPlayMeta();
-        saveDraft();
+        persistPlaybackCustomStyle();
       });
     }
 
@@ -2449,7 +2498,7 @@
         if (!playlist.customStyle) playlist.customStyle = {};
         playlist.customStyle.centerColor = '';
         renderPlayMeta();
-        saveDraft();
+        persistPlaybackCustomStyle();
         toast('已重設為歌曲封面');
       });
     }
@@ -2460,7 +2509,7 @@
         playlist.customStyle.bgType = 'color';
         playlist.customStyle.bgColor = e.target.value;
         applyVinylCustomStyle(playlist.customStyle);
-        saveDraft();
+        persistPlaybackCustomStyle();
       });
     }
 
@@ -2478,7 +2527,7 @@
           playlist.customStyle.bgType = 'image';
           playlist.customStyle.bgImage = evt.target.result;
           applyVinylCustomStyle(playlist.customStyle);
-          saveDraft();
+          persistPlaybackCustomStyle();
           toast('已成功上傳自訂背景');
         };
         reader.readAsDataURL(file);
@@ -2492,7 +2541,7 @@
         playlist.customStyle.bgColor = '#0a0a0c';
         playlist.customStyle.bgImage = '';
         applyVinylCustomStyle(playlist.customStyle);
-        saveDraft();
+        persistPlaybackCustomStyle();
         toast('已重設為預設背景');
       });
     }

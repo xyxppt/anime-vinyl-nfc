@@ -92,7 +92,10 @@
     view.hidden = !isPoster;
     
     if (isPoster) {
-      ['viewEdit','viewPlay','viewError','viewHome','viewNfc','viewExplore'].forEach(function (x) { var el = $(x); if (el) el.hidden = true; });
+      ['viewEdit','viewPlay','viewError','viewHome','viewNfc','viewExplore','viewPlaylists','viewAccount'].forEach(function (x) {
+        var el = $(x);
+        if (el) el.hidden = true;
+      });
       document.body.classList.remove('play-mode');
       
       var match = location.hash.match(/^#poster\/cinema\/(.+)$/);
@@ -336,55 +339,91 @@
       '<p style="font-size:13px; color:var(--text-muted);">若發現惡意使用者，請至 Firebase Console 的 <code>users</code> 集合，將 <code>status</code> 設為 <code>banned</code>。</p></div>';
   }
 
-  function render() {
-    var app = $('posterApp'); if (!app) return;
-    if (activeTab === 'cinema-detail') app.innerHTML = header() + '<section class="poster-content">' + renderCinemaDetail() + '</section>';
-    else {
-      var body = activeTab === 'movies' ? renderMovies() : activeTab === 'bonuses' ? renderBonuses() : activeTab === 'cinemas' ? renderCinemas() : activeTab === 'reports' ? renderReports() : activeTab === 'mine' ? renderMine() : renderAdmin();
-      app.innerHTML = header() + '<section class="poster-content">' + body + '</section>';
-    }
+  function renderPosterBody() {
+    if (activeTab === 'cinema-detail') return renderCinemaDetail();
+    return activeTab === 'movies' ? renderMovies()
+      : activeTab === 'bonuses' ? renderBonuses()
+      : activeTab === 'cinemas' ? renderCinemas()
+      : activeTab === 'reports' ? renderReports()
+      : activeTab === 'mine' ? renderMine()
+      : renderAdmin();
+  }
 
-    var input = $('posterSearch');
-    if (input) input.addEventListener('input', function () { searchText = input.value; var pos = input.selectionStart; render(); var next = $('posterSearch'); if (next) { next.focus(); try { next.setSelectionRange(pos, pos); } catch (e) {} } });
-    var citySelect = $('cinemaCitySelect');
-    if (citySelect) citySelect.addEventListener('change', function () { cinemaCityFilter = this.value; render(); });
+  function bindPosterContentEvents(container) {
+    if (!container) return;
 
-    app.querySelectorAll('[data-tab]').forEach(function (b) {
-      b.addEventListener('click', function () { activeTab = b.dataset.tab; history.replaceState(null, '', '#poster'); render(); });
-    });
-    
-    app.querySelectorAll('[data-action]').forEach(function (b) {
+    container.querySelectorAll('[data-action]').forEach(function (b) {
       b.addEventListener('click', function (e) {
         var act = b.dataset.action;
         if (act === 'add-movie') showMovieForm();
         else if (act === 'movie') showMovieDetail(b.dataset.id);
         else if (act === 'report') showReportForm(b.dataset.id);
-        else if (act === 'go-cinema') { e.preventDefault(); e.stopPropagation(); window.location.hash = '#poster/cinema/' + b.dataset.id; }
-        else if (act === 'report-here') showReportForm(null, currentCinemaId);
+        else if (act === 'go-cinema') {
+          e.preventDefault();
+          e.stopPropagation();
+          window.location.hash = '#poster/cinema/' + b.dataset.id;
+        } else if (act === 'report-here') {
+          showReportForm(null, currentCinemaId);
+        }
       });
     });
 
-    // 使用 setDoc + merge 取代 updateDoc
-    app.querySelectorAll('[data-review]').forEach(function (b) {
-      b.addEventListener('click', async function() {
+    container.querySelectorAll('[data-review]').forEach(function (b) {
+      b.addEventListener('click', async function () {
         var status = b.dataset.review === 'approve' ? 'published' : 'rejected';
         try {
           await set(b.dataset.col, b.dataset.id, { status: status }, { merge: true });
           notify('✅ 審核完成');
           refreshData(true);
-        } catch(e) { notify('審核失敗：' + e.message); }
+        } catch (e) {
+          notify('審核失敗：' + e.message);
+        }
       });
     });
-    
-    app.querySelectorAll('[data-del]').forEach(function (b) {
-      b.addEventListener('click', function (e) { e.stopPropagation(); askDelete(b.dataset.del, b.dataset.id); });
+
+    container.querySelectorAll('[data-del]').forEach(function (b) {
+      b.addEventListener('click', function (e) {
+        e.stopPropagation();
+        askDelete(b.dataset.del, b.dataset.id);
+      });
     });
-    
-    var impBtn = $('importCinemasBtn');
+
+    var impBtn = container.querySelector('#importCinemasBtn');
     if (impBtn) impBtn.addEventListener('click', importDefaultCinemas);
   }
 
-  async function importDefaultCinemas() {
+  function render() {
+    var app = $('posterApp');
+    if (!app) return;
+
+    app.innerHTML = header() + '<section class="poster-content">' + renderPosterBody() + '</section>';
+    bindPosterContentEvents(app.querySelector('.poster-content'));
+
+    var input = $('posterSearch');
+    if (input) input.addEventListener('input', function () {
+      searchText = input.value;
+      var content = app.querySelector('.poster-content');
+      if (!content) return;
+      content.innerHTML = renderPosterBody();
+      bindPosterContentEvents(content);
+    });
+
+    var citySelect = $('cinemaCitySelect');
+    if (citySelect) citySelect.addEventListener('change', function () {
+      cinemaCityFilter = this.value;
+      render();
+    });
+
+    app.querySelectorAll('[data-tab]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        activeTab = b.dataset.tab;
+        history.replaceState(null, '', '#poster');
+        render();
+      });
+    });
+  }
+
+    async function importDefaultCinemas() {
     if (!isAdmin()) return;
     if (!confirm('確定要匯入全台預設影城資料嗎？')) return;
     var btn = $('importCinemasBtn'); if (btn) { btn.disabled = true; btn.textContent = '匯入中...'; }
@@ -494,7 +533,18 @@
     var html = '<div class="poster-detail">' + (pu ? '<img src="' + esc(pu) + '" alt="" referrerpolicy="no-referrer">' : '') + '<div><h3>' + esc(m.title) + '</h3><p>' + esc(m.description || '暫無介紹') + '</p></div></div>' +
       '<h4>相關特典</h4><div class="poster-bonus-grid">' + (bs.length ? bs.map(bonusCard).join('') : '<p class="poster-empty">無特典。</p>') + '</div>';
     var el = modal(html);
-    el.querySelectorAll('[data-action="report"]').forEach(function (b) { b.addEventListener('click', function () { el.remove(); showReportForm(b.dataset.id); }); });
+    el.querySelectorAll('[data-action="report"]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        el.remove();
+        showReportForm(b.dataset.id);
+      });
+    });
+    el.querySelectorAll('[data-del]').forEach(function (b) {
+      b.addEventListener('click', function (e) {
+        e.stopPropagation();
+        askDelete(b.dataset.del, b.dataset.id);
+      });
+    });
   }
 
   function showReportForm(bonusId, presetBranchId) {

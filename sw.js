@@ -2,7 +2,7 @@
 'use strict';
 
 const CACHE_PREFIX = 'anime-vinyl-pwa-';
-const CACHE_NAME = CACHE_PREFIX + 'shell-v3';
+const CACHE_NAME = CACHE_PREFIX + 'shell-v4';
 const SCOPE_URL = self.registration.scope;
 const LZ_URL = 'https://cdn.jsdelivr.net/npm/lz-string@1.5.0/libs/lz-string.min.js';
 
