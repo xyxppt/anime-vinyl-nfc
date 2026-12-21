@@ -701,8 +701,13 @@
       isDirty = false;
     }
 
-    // #poster and #poster/... are owned by poster.js; do not fall through to Home.
-    if (hash === '#poster' || hash.indexOf('#poster/') === 0) return;
+    // #poster and #poster/... are owned by poster.js; stop playback as Home routing did before.
+    if (hash === '#poster' || hash.indexOf('#poster/') === 0) {
+      stopPlayback();
+      setSleep(0);
+      resetVinylCustomStyle();
+      return;
+    }
 
     if (hash === '#playlists') {
       showPlaylistsView();
