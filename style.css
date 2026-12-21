@@ -335,7 +335,7 @@ body.playing .eq i { animation-play-state: running; }
 @keyframes ripple { to { transform: scale(1); opacity: 0; } }
 
 body.playing .btn.primary { animation: glowpulse 1.8s ease-in-out infinite; }
-@keyframes glowpulse { 0%, 100% { box-shadow: 0 0 20px var(--accent-dim), inset 0 1px 2px rgba(255,255,255,.5); } 50% { box-shadow: 0 0 38px 8px rgba(var(--accent-rgb), .45), inset 0 1px 2px rgba(255,255,255,.5); } }
+@keyframes glowpulse { 0%, 100% { transform: translateZ(0) scale(1); opacity: 1; } 50% { transform: translateZ(0) scale(1.015); opacity: .94; } }
 
 .btn-block.primary::before, .btn-save::before { content: ""; position: absolute; top: 0; left: -60%; width: 40%; height: 100%; background: linear-gradient(105deg, transparent, rgba(255,255,255,.5), transparent); transform: skewX(-20deg); pointer-events: none; }
 .btn-block.primary:active::before, .btn-save:active::before { animation: sweep .6s ease-out; }
@@ -449,7 +449,7 @@ body[data-label="gradient"] .vinyl-label { background: conic-gradient(from 0deg,
   padding: 24px 20px;
   background: rgba(18, 20, 26, 0.92);
   backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(6px);
   border: 1px solid var(--accent-dim);
   border-radius: 20px;
   box-shadow: 0 12px 35px rgba(0, 0, 0, 0.85);
@@ -928,7 +928,7 @@ body.playing .btn.primary { animation: premium-breathe 3.4s ease-in-out infinite
   background: linear-gradient(145deg, rgba(255,247,230,.055), rgba(25,18,12,.62));
   border-color: rgba(232,196,122,.15);
   box-shadow: 0 12px 28px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,245,220,.045);
-  backdrop-filter: blur(12px);
+  backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
 }
 .playlist-card:active, .drawer-item.active { background: rgba(232,196,122,.10); }
