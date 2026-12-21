@@ -2,7 +2,7 @@
 'use strict';
 
 const CACHE_PREFIX = 'anime-vinyl-pwa-';
-const CACHE_NAME = CACHE_PREFIX + 'shell-v5';
+const CACHE_NAME = CACHE_PREFIX + 'shell-v7';
 const SCOPE_URL = self.registration.scope;
 const LZ_URL = 'https://cdn.jsdelivr.net/npm/lz-string@1.5.0/libs/lz-string.min.js';
 
@@ -12,6 +12,8 @@ const APP_SHELL = [
   new URL('./style.css', SCOPE_URL).href,
   new URL('./poster.css', SCOPE_URL).href,
   new URL('./app.js', SCOPE_URL).href,
+  new URL('./utils.js', SCOPE_URL).href,
+  new URL('./playlist-codec.js', SCOPE_URL).href,
   new URL('./poster.js', SCOPE_URL).href,
   new URL('./pwa.js', SCOPE_URL).href,
   new URL('./manifest.webmanifest', SCOPE_URL).href,
