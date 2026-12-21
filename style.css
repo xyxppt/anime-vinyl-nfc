@@ -1054,3 +1054,48 @@ body.bottom-nav-mode #pwaInstallBtn { bottom: calc(94px + env(safe-area-inset-bo
 @media (prefers-reduced-motion: reduce) {
   #bottomNav .bottom-nav-item { transition: none !important; }
 }
+
+
+/* ===== 首頁標題流光與頁面／導覽細緻動態 ===== */
+#viewHome .edit-topbar { justify-content: center; text-align: center; }
+#viewHome .edit-header-left { margin-inline: auto; text-align: center; }
+#viewHome .edit-header-left h1 {
+  display: inline-block; position: relative; color: transparent;
+  background: linear-gradient(105deg,#f8e8c5 0%,#d7a95f 22%,#fff5d9 43%,#e8c47a 58%,#f8e8c5 78%,#d7a95f 100%);
+  background-size: 240% 100%; background-position: 0% 50%;
+  -webkit-background-clip: text; background-clip: text;
+  filter: drop-shadow(0 0 5px rgba(232,196,122,.22));
+  animation: animeVinylTitleFlow 6s ease-in-out infinite;
+}
+@keyframes animeVinylTitleFlow {
+  0%,100% { background-position: 0% 50%; filter: drop-shadow(0 0 4px rgba(232,196,122,.18)); }
+  50% { background-position: 100% 50%; filter: drop-shadow(0 0 9px rgba(255,218,148,.48)); }
+}
+#bottomNav.bottom-nav { position: fixed; }
+#bottomNav.bottom-nav::after {
+  content: ""; position: absolute; pointer-events: none; left: 0; bottom: -5px;
+  width: calc((100% - 27px) / 4); height: 2px; border-radius: 999px;
+  background: linear-gradient(90deg,transparent,rgba(255,226,169,.95),transparent);
+  box-shadow: 0 0 9px rgba(232,196,122,.72);
+  transform: translateX(calc(var(--nav-active-index,0) * (100% + 9px)));
+  transition: transform .42s cubic-bezier(.22,.8,.24,1);
+}
+#bottomNav .bottom-nav-item {
+  transition: border-color .24s ease,background .24s ease,color .24s ease,
+    transform .38s cubic-bezier(.22,.8,.24,1),box-shadow .24s ease;
+}
+#bottomNav .bottom-nav-item.active { transform: translateY(-3px); }
+#bottomNav .bottom-nav-icon { transition: transform .38s cubic-bezier(.22,.8,.24,1),filter .24s ease; }
+#bottomNav .bottom-nav-item.active .bottom-nav-icon {
+  transform: translateY(-1px) scale(1.08); filter: drop-shadow(0 0 5px rgba(232,196,122,.48));
+}
+main.view-transition-enter { animation: viewSoftEnter .34s cubic-bezier(.2,.72,.25,1) both; }
+@keyframes viewSoftEnter {
+  from { opacity: 0; transform: translate3d(0,9px,0); }
+  to { opacity: 1; transform: translate3d(0,0,0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #viewHome .edit-header-left h1 { animation: none; }
+  #bottomNav.bottom-nav::after,#bottomNav .bottom-nav-item,#bottomNav .bottom-nav-icon { transition: none !important; }
+  main.view-transition-enter { animation: none !important; }
+}
