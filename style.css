@@ -749,3 +749,238 @@ body:has(#viewPoster:not([hidden])) #bottomNav { display:none !important; }
 .fm-report-detail { padding:9px; border-radius:8px; background:rgba(255,255,255,.06); }
 .fm-report-empty { padding:18px 0; text-align:center; }
 .fm-admin-reports .fm-box { max-height:88dvh; }
+
+
+/* ===== Premium Vinyl Collection · 暖金黑膠收藏質感 ===== */
+:root {
+  --accent: #e8c47a;
+  --accent-rgb: 232, 196, 122;
+  --accent-dim: rgba(232, 196, 122, .20);
+  --bg-dark: #100d0a;
+  --bg-deep: #100d0a;
+  --panel: rgba(35, 27, 20, .82);
+  --text-main: #f1e8d8;
+  --text-muted: #a99a83;
+  --danger: #d97869;
+  --danger-dim: rgba(217, 120, 105, .18);
+  --vinyl-a: #090909;
+  --vinyl-b: #171512;
+}
+
+html {
+  background: #100d0a;
+  color-scheme: dark;
+}
+body {
+  background:
+    radial-gradient(ellipse at 50% -12%, rgba(153, 104, 49, .22), transparent 48%),
+    radial-gradient(ellipse at 8% 38%, rgba(95, 57, 31, .14), transparent 42%),
+    radial-gradient(ellipse at 92% 72%, rgba(105, 72, 39, .10), transparent 38%),
+    linear-gradient(155deg, #1b1510 0%, #100d0a 48%, #080706 100%);
+  color: var(--text-main);
+  font-family: -apple-system, BlinkMacSystemFont, "Noto Serif TC", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", serif;
+  letter-spacing: .012em;
+}
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: .13;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.22'/%3E%3C/svg%3E");
+  mix-blend-mode: soft-light;
+}
+#bg-base {
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(185, 130, 62, .16), transparent 54%),
+    linear-gradient(160deg, #1b1510, #0c0907 70%);
+}
+main { z-index: 2; }
+h1, h2, h3, .title, .guest-title, .pc-title, .drawer-head h2 {
+  font-family: "Noto Serif TC", "Songti TC", "PMingLiU", serif;
+  letter-spacing: .045em;
+}
+.title {
+  color: #fff4df;
+  font-weight: 600;
+  text-shadow: 0 2px 18px rgba(232, 196, 122, .12);
+}
+.anime { color: #e8c47a; letter-spacing: .24em; }
+.artist { color: #b4a58f; }
+
+/* 唱盤底座：深胡桃木與細緻金屬飾邊 */
+.plinth {
+  background:
+    radial-gradient(circle at 30% 20%, rgba(255,255,255,.08), transparent 35%),
+    linear-gradient(145deg, #38291d 0%, #21170f 42%, #0b0907 100%);
+  border: 1px solid rgba(232,196,122,.30);
+  box-shadow:
+    inset 0 2px 5px rgba(255,245,220,.12),
+    inset 0 -14px 28px rgba(0,0,0,.78),
+    0 24px 48px rgba(0,0,0,.72),
+    0 0 34px rgba(232,196,122,.09);
+}
+.plinth::after {
+  border-color: rgba(232,196,122,.18);
+  box-shadow: inset 0 0 0 1px rgba(0,0,0,.35);
+}
+.vinyl {
+  background:
+    radial-gradient(circle at 50% 50%, transparent 0 27%, rgba(255,255,255,.035) 27.2%, transparent 27.8%),
+    repeating-radial-gradient(circle at 50% 50%, #080808 0px, #080808 1px, #171614 1.7px, #0b0a09 2.6px, #10100f 3.2px);
+  box-shadow:
+    inset 0 0 0 1px rgba(255,255,255,.10),
+    inset 0 0 24px rgba(0,0,0,.96),
+    inset 0 0 70px rgba(0,0,0,.72),
+    0 0 18px rgba(232,196,122,.10);
+}
+.vinyl::before {
+  content: "";
+  position: absolute;
+  inset: 3%;
+  border-radius: 50%;
+  pointer-events: none;
+  background: conic-gradient(from 225deg, transparent 0deg, rgba(255,255,255,.10) 24deg, transparent 58deg, transparent 180deg, rgba(232,196,122,.06) 218deg, transparent 260deg);
+  mix-blend-mode: screen;
+}
+.sheen {
+  background: conic-gradient(from 20deg,
+    transparent 0deg,
+    rgba(255,244,220,.11) 34deg,
+    transparent 82deg,
+    transparent 190deg,
+    rgba(232,196,122,.07) 226deg,
+    transparent 278deg);
+}
+.label {
+  background-color: #33251a;
+  border: 1px solid rgba(232,196,122,.38);
+  box-shadow:
+    0 0 0 2px rgba(255,255,255,.10),
+    0 0 0 9px rgba(0,0,0,.72),
+    inset 0 0 20px rgba(0,0,0,.55),
+    0 0 22px rgba(232,196,122,.12);
+}
+.spindle {
+  background: radial-gradient(circle at 32% 28%, #fff8e8, #b9a47d 55%, #62533b);
+  box-shadow: 0 0 8px rgba(232,196,122,.65), 0 1px 3px #000;
+}
+.arm-base {
+  background: radial-gradient(circle at 32% 24%, #f2dfb6, #9c8255 28%, #423729 62%, #17130e);
+  border: 1px solid rgba(255,235,190,.36);
+  box-shadow: 0 5px 12px rgba(0,0,0,.82), inset 0 1px 3px rgba(255,255,255,.42), inset 0 -3px 5px rgba(0,0,0,.5);
+}
+.arm-rod {
+  width: 6px;
+  background: linear-gradient(90deg, #30271c 0%, #9b8968 20%, #f2e4c6 48%, #9a8765 72%, #30271c 100%);
+  box-shadow: 1px 3px 8px rgba(0,0,0,.82), inset 0 0 1px rgba(255,255,255,.65);
+}
+.arm-head {
+  background: linear-gradient(145deg, #b8a27a 0%, #554632 38%, #211a12 100%);
+  border: 1px solid rgba(255,232,185,.34);
+  box-shadow: 0 4px 10px rgba(0,0,0,.75), inset 0 1px 2px rgba(255,255,255,.24);
+}
+
+/* 金色播放進度與主操作 */
+.fill { background: linear-gradient(90deg, #a77a3e, #f2d99e 52%, #c79b56); box-shadow: 0 0 12px rgba(232,196,122,.28); }
+.btn {
+  background: linear-gradient(150deg, rgba(255,246,224,.10), rgba(15,11,8,.72));
+  border-color: rgba(232,196,122,.20);
+  box-shadow: 0 7px 18px rgba(0,0,0,.48), inset 0 1px 0 rgba(255,244,220,.14);
+  transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease, background .22s ease;
+}
+.btn.primary, .btn-block.primary, .btn-save, .fm-btn:not(.ghost) {
+  color: #24190c;
+  border-color: rgba(255,231,180,.7);
+  background: linear-gradient(145deg, #f5dfaa 0%, #e8c47a 48%, #bd8d4b 100%);
+  box-shadow: 0 7px 20px rgba(0,0,0,.36), 0 0 22px rgba(232,196,122,.16), inset 0 1px 0 rgba(255,255,255,.58), inset 0 -2px 4px rgba(113,72,26,.22);
+}
+.btn.primary { animation: none; }
+body.playing .btn.primary { animation: premium-breathe 3.4s ease-in-out infinite; }
+@keyframes premium-breathe {
+  0%, 100% { box-shadow: 0 7px 20px rgba(0,0,0,.36), 0 0 18px rgba(232,196,122,.14), inset 0 1px 0 rgba(255,255,255,.58); }
+  50% { box-shadow: 0 8px 24px rgba(0,0,0,.36), 0 0 30px rgba(232,196,122,.30), inset 0 1px 0 rgba(255,255,255,.65); }
+}
+.btn-google, .drawer-toggle {
+  background: rgba(42,32,23,.72);
+  border-color: rgba(232,196,122,.20);
+  color: #f1e8d8;
+  backdrop-filter: blur(12px);
+}
+.btn-block, .account-action-btn, .icon-btn {
+  border-color: rgba(232,196,122,.17);
+  background: linear-gradient(145deg, rgba(255,247,230,.065), rgba(24,17,11,.66));
+  box-shadow: inset 0 1px 0 rgba(255,245,220,.06), 0 8px 22px rgba(0,0,0,.18);
+}
+.btn-block.primary { color: #24190c; }
+.btn-block.danger { background: linear-gradient(145deg, #d97869, #9e4940); color: #fff4ed; border-color: rgba(255,190,175,.35); }
+.btn:active, .btn-block:active, .icon-btn:active, .account-action-btn:active {
+  transform: translateY(1px) scale(.985);
+}
+@media (hover:hover) {
+  .btn:hover, .btn-block:hover, .icon-btn:hover, .playlist-card:hover, .account-action-btn:hover {
+    transform: translateY(-2px);
+    border-color: rgba(232,196,122,.42);
+    box-shadow: 0 12px 28px rgba(0,0,0,.34), 0 0 18px rgba(232,196,122,.08);
+  }
+}
+
+/* 面板、卡片、抽屜：暖色玻璃與精細邊界 */
+.drawer, .user-dropdown, .modal-content, .fm-box, .toast {
+  background: rgba(29,22,16,.90);
+  border-color: rgba(232,196,122,.20);
+  box-shadow: 0 22px 55px rgba(0,0,0,.62), inset 0 1px 0 rgba(255,245,220,.05);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+.playlist-card, .song-card, .account-profile-card, .share-box, .fm-report-card {
+  background: linear-gradient(145deg, rgba(255,247,230,.055), rgba(25,18,12,.62));
+  border-color: rgba(232,196,122,.15);
+  box-shadow: 0 12px 28px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,245,220,.045);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+.playlist-card:active, .drawer-item.active { background: rgba(232,196,122,.10); }
+.field input, .field textarea, .field-sm input, .fm-sec textarea {
+  background: rgba(8,7,6,.46);
+  border-color: rgba(232,196,122,.18);
+  color: #f1e8d8;
+}
+.field input:focus, .field textarea:focus, .field-sm input:focus { border-color: #e8c47a; box-shadow: 0 0 0 3px rgba(232,196,122,.08); }
+.dropdown-header { background: rgba(232,196,122,.045); border-color: rgba(232,196,122,.12); }
+.dropdown-header span, .drawer-head h2, .modal-content h3, .fm-report-name { color: #fff1d7; }
+.bottom-nav {
+  background: rgba(23,17,12,.86);
+  border-top-color: rgba(232,196,122,.20);
+  box-shadow: 0 -10px 32px rgba(0,0,0,.40);
+  backdrop-filter: blur(20px) saturate(120%);
+  -webkit-backdrop-filter: blur(20px) saturate(120%);
+}
+.bottom-nav-item.active { color: #f0d394; background: rgba(232,196,122,.11); }
+.guest-title { color: #fff0d5; text-shadow: 0 3px 20px rgba(232,196,122,.10); }
+.guest-desc, .share-info { color: #b6a58d; }
+.tap-prompt { background: rgba(12,9,7,.88); backdrop-filter: blur(12px); }
+.tap-prompt span {
+  color: #24190c;
+  background: linear-gradient(145deg, #f5dfaa, #d7ad68);
+  box-shadow: 0 8px 28px rgba(0,0,0,.42), 0 0 28px rgba(232,196,122,.20), inset 0 1px 0 rgba(255,255,255,.6);
+}
+.toast { color: #f1e8d8; }
+.back-link, .back { color: #cbb58d; }
+.section-title { color: #f2dfbb; }
+.fm-box { color: #f1e8d8; }
+.fm-btn.ghost { color: #e8ddca; }
+.account-action-btn.danger { color: #f0a39a; border-color: rgba(217,120,105,.38); }
+.user-profile img { border-color: #e8c47a; box-shadow: 0 0 0 3px rgba(232,196,122,.12); }
+
+/* 入場節奏放慢，尊重系統減少動態設定 */
+.play-wrap, .edit-wrap { transition: transform .72s cubic-bezier(.2,.75,.25,1), opacity .72s ease; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }
+}
+@media (max-width: 380px) {
+  .plinth-wrapper { width: min(82vw, 318px); }
+  .play-wrap { gap: 17px; }
+  .controls { gap: 20px; }
+}
