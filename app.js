@@ -372,6 +372,7 @@
   var LS_KEY = LS_BASE + ':guest';
   var previewFromId = null;
   var autoSaveTimer = null;
+  var localSaveTimer = null;
   var swipeBound = false;
   var state = { playlists: [] };
   var currentPlaylistId = null;
@@ -433,6 +434,20 @@
 
   function saveDraft() {
     try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) {}
+  }
+
+  function scheduleDraftSave() {
+    clearTimeout(localSaveTimer);
+    localSaveTimer = setTimeout(function () {
+      localSaveTimer = null;
+      saveDraft();
+    }, 250);
+  }
+
+  function flushLocalDraftSave() {
+    clearTimeout(localSaveTimer);
+    localSaveTimer = null;
+    saveDraft();
   }
 
   async function saveDraftToCloud(silent) {
@@ -697,6 +712,7 @@
 
     if (hash.indexOf('#edit/') !== 0 && isDirty) {
       clearTimeout(autoSaveTimer);
+      flushLocalDraftSave();
       if (currentUser) saveDraftToCloud(true);
       isDirty = false;
     }
@@ -1333,7 +1349,7 @@
     if ($('saveStatus')) $('saveStatus').textContent = '未儲存';
     var pl = getCurrentPlaylist();
     if (pl) pl.updatedAt = new Date().toISOString();
-    saveDraft();
+    scheduleDraftSave();
     clearTimeout(autoSaveTimer);
     autoSaveTimer = setTimeout(function () {
       if (!currentUser || !isDirty) return;
@@ -2006,7 +2022,7 @@
     r = Math.min(1, Math.max(0, r || 0));
     var f = $('fill'), t = $('thumb');
     if (f) f.style.transform = 'scaleX(' + r + ')';
-    if (t) t.style.left = 'calc(' + (r * 100) + '% - 6px)';
+    if (t) t.style.setProperty('--progress', (r * 100) + '%');
   }
 
   function bindSeek() {
@@ -2972,6 +2988,7 @@
     bindFx();
     bindFullscreen();
     bindExtras();
+    window.addEventListener('pagehide', flushLocalDraftSave);
     
     loadDraft();
     

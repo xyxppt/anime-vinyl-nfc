@@ -47,7 +47,7 @@
 .poster-empty { grid-column:1/-1; padding:24px; text-align:center; color:var(--text-muted); border:1px dashed rgba(255,255,255,.15); border-radius:12px; font-size:13px; }
 .poster-notice { padding:14px; border-radius:12px; background:rgba(0,229,255,.08); color:var(--text-main); font-size:13px; }
 .poster-notice.error { color:#ffb4b4; background:rgba(239,68,68,.1); }
-.poster-modal { position:fixed; z-index:9999; inset:0; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(0,0,0,.78); backdrop-filter:blur(8px); }
+.poster-modal { position:fixed; z-index:9999; inset:0; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(0,0,0,.78); backdrop-filter:blur(4px); }
 .poster-modal-box { position:relative; width:min(100%,620px); max-height:88vh; overflow:auto; padding:22px; border:1px solid rgba(255,255,255,.14); border-radius:18px; background:#11151f; box-shadow:0 25px 80px rgba(0,0,0,.5); }
 .poster-modal-box h3 { margin:0 34px 10px 0; font-size:20px; }
 .poster-modal-close { position:absolute; right:14px; top:12px; border:0; color:var(--text-main); background:transparent; font-size:20px; cursor:pointer; }

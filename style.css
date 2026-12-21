@@ -80,7 +80,7 @@ body.playing .tonearm { transform: rotate(-31deg); }
 .toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%); max-width: 88vw; padding: 12px 20px; border-radius: 12px; font-size: 14px; line-height: 1.5; text-align: center; color: var(--text-main); background: rgba(18,20,26,.95); border: 1px solid var(--accent-dim); box-shadow: 0 10px 30px rgba(0,0,0,.8); z-index: 80; }
 
 /* 抽屜 */
-.drawer-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.8); z-index: 50; display: flex; flex-direction: column; justify-content: flex-end; backdrop-filter: blur(4px); }
+.drawer-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.8); z-index: 50; display: flex; flex-direction: column; justify-content: flex-end; backdrop-filter: blur(2px); }
 .drawer { background: #0f1117; border-top-left-radius: 24px; border-top-right-radius: 24px; padding: 20px 16px calc(20px + env(safe-area-inset-bottom)); max-height: 75vh; display: flex; flex-direction: column; border-top: 1px solid rgba(255,255,255,.05); animation: slideUp .3s cubic-bezier(0.2, 0.8, 0.2, 1); }
 @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
 .drawer-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
@@ -217,7 +217,7 @@ body.playing .tonearm { transform: rotate(-31deg); }
 
 /* ===== 自訂彈窗 (Modal) ===== */
 .modal-overlay {
-  position: fixed; inset: 0; background: rgba(0,0,0,0.85); backdrop-filter: blur(5px);
+  position: fixed; inset: 0; background: rgba(0,0,0,0.85); backdrop-filter: blur(3px);
   z-index: 200; display: flex; justify-content: center; align-items: center;
   opacity: 0; transition: opacity 0.3s;
 }
@@ -317,8 +317,8 @@ body.play-mode .plinth-wrapper { width: min(85vw, 340px, 36dvh); margin-top: 0; 
 
 /* ===== 可拖曳進度條 ===== */
 .seek { position: relative; padding: 10px 0; margin: -10px 0; cursor: pointer; touch-action: none; }
-.thumb { position: absolute; top: 6px; left: -6px; width: 12px; height: 12px; border-radius: 50%; background: #fff; box-shadow: 0 0 8px var(--accent); pointer-events: none; transition: transform .15s; }
-.seek.dragging .thumb { transform: scale(1.4); }
+.thumb { position: absolute; top: 6px; left: 0; width: 12px; height: 12px; border-radius: 50%; background: #fff; box-shadow: 0 0 8px var(--accent); pointer-events: none; transform: translateX(calc(var(--progress, 0%) - 6px)); transition: transform .08s linear; }
+.seek.dragging .thumb { transform: translateX(calc(var(--progress, 0%) - 6px)) scale(1.4); transition: none; }
 .seek.dragging .bar { height: 6px; margin: -1px 0; }
 
 /* ===== 音量起伏動畫(裝飾) ===== */
@@ -335,7 +335,7 @@ body.playing .eq i { animation-play-state: running; }
 @keyframes ripple { to { transform: scale(1); opacity: 0; } }
 
 body.playing .btn.primary { animation: glowpulse 1.8s ease-in-out infinite; }
-@keyframes glowpulse { 0%, 100% { box-shadow: 0 0 20px var(--accent-dim), inset 0 1px 2px rgba(255,255,255,.5); } 50% { box-shadow: 0 0 38px 8px rgba(var(--accent-rgb), .45), inset 0 1px 2px rgba(255,255,255,.5); } }
+@keyframes glowpulse { 0%, 100% { transform: translateZ(0) scale(1); opacity: 1; } 50% { transform: translateZ(0) scale(1.015); opacity: .94; } }
 
 .btn-block.primary::before, .btn-save::before { content: ""; position: absolute; top: 0; left: -60%; width: 40%; height: 100%; background: linear-gradient(105deg, transparent, rgba(255,255,255,.5), transparent); transform: skewX(-20deg); pointer-events: none; }
 .btn-block.primary:active::before, .btn-save:active::before { animation: sweep .6s ease-out; }
@@ -448,8 +448,8 @@ body[data-label="gradient"] .vinyl-label { background: conic-gradient(from 0deg,
   justify-content: center;
   padding: 24px 20px;
   background: rgba(18, 20, 26, 0.92);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   border: 1px solid var(--accent-dim);
   border-radius: 20px;
   box-shadow: 0 12px 35px rgba(0, 0, 0, 0.85);
@@ -781,16 +781,6 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, "Noto Serif TC", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", serif;
   letter-spacing: .012em;
 }
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  opacity: .13;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.22'/%3E%3C/svg%3E");
-  mix-blend-mode: soft-light;
-}
 #bg-base {
   background:
     radial-gradient(ellipse at 50% 0%, rgba(185, 130, 62, .16), transparent 54%),
@@ -899,14 +889,14 @@ h1, h2, h3, .title, .guest-title, .pc-title, .drawer-head h2 {
 .btn.primary { animation: none; }
 body.playing .btn.primary { animation: premium-breathe 3.4s ease-in-out infinite; }
 @keyframes premium-breathe {
-  0%, 100% { box-shadow: 0 7px 20px rgba(0,0,0,.36), 0 0 18px rgba(232,196,122,.14), inset 0 1px 0 rgba(255,255,255,.58); }
-  50% { box-shadow: 0 8px 24px rgba(0,0,0,.36), 0 0 30px rgba(232,196,122,.30), inset 0 1px 0 rgba(255,255,255,.65); }
+  0%, 100% { transform: translateZ(0) scale(1); opacity: 1; }
+  50% { transform: translateZ(0) scale(1.015); opacity: .94; }
 }
 .btn-google, .drawer-toggle {
   background: rgba(42,32,23,.72);
   border-color: rgba(232,196,122,.20);
   color: #f1e8d8;
-  backdrop-filter: blur(12px);
+  backdrop-filter: blur(6px);
 }
 .btn-block, .account-action-btn, .icon-btn {
   border-color: rgba(232,196,122,.17);
@@ -931,15 +921,15 @@ body.playing .btn.primary { animation: premium-breathe 3.4s ease-in-out infinite
   background: rgba(29,22,16,.90);
   border-color: rgba(232,196,122,.20);
   box-shadow: 0 22px 55px rgba(0,0,0,.62), inset 0 1px 0 rgba(255,245,220,.05);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }
 .playlist-card, .song-card, .account-profile-card, .share-box, .fm-report-card {
   background: linear-gradient(145deg, rgba(255,247,230,.055), rgba(25,18,12,.62));
   border-color: rgba(232,196,122,.15);
   box-shadow: 0 12px 28px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,245,220,.045);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
 }
 .playlist-card:active, .drawer-item.active { background: rgba(232,196,122,.10); }
 .field input, .field textarea, .field-sm input, .fm-sec textarea {
@@ -954,13 +944,13 @@ body.playing .btn.primary { animation: premium-breathe 3.4s ease-in-out infinite
   background: rgba(23,17,12,.86);
   border-top-color: rgba(232,196,122,.20);
   box-shadow: 0 -10px 32px rgba(0,0,0,.40);
-  backdrop-filter: blur(20px) saturate(120%);
-  -webkit-backdrop-filter: blur(20px) saturate(120%);
+  backdrop-filter: blur(10px) saturate(115%);
+  -webkit-backdrop-filter: blur(10px) saturate(115%);
 }
 .bottom-nav-item.active { color: #f0d394; background: rgba(232,196,122,.11); }
 .guest-title { color: #fff0d5; text-shadow: 0 3px 20px rgba(232,196,122,.10); }
 .guest-desc, .share-info { color: #b6a58d; }
-.tap-prompt { background: rgba(12,9,7,.88); backdrop-filter: blur(12px); }
+.tap-prompt { background: rgba(12,9,7,.88); backdrop-filter: blur(6px); }
 .tap-prompt span {
   color: #24190c;
   background: linear-gradient(145deg, #f5dfaa, #d7ad68);
@@ -1015,8 +1005,8 @@ body.playing .btn.primary { animation: premium-breathe 3.4s ease-in-out infinite
   box-shadow:
     0 8px 22px rgba(0, 0, 0, .34),
     inset 0 1px 0 rgba(255, 255, 255, .13);
-  backdrop-filter: blur(18px) saturate(135%);
-  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  backdrop-filter: blur(10px) saturate(120%);
+  -webkit-backdrop-filter: blur(10px) saturate(120%);
   transition: border-color .18s ease, background .18s ease, color .18s ease, transform .18s ease;
 }
 #bottomNav .bottom-nav-icon {
@@ -1062,14 +1052,14 @@ body.bottom-nav-mode #pwaInstallBtn { bottom: calc(94px + env(safe-area-inset-bo
 #viewHome .edit-header-left h1 {
   display: inline-block; position: relative; color: transparent;
   background: linear-gradient(105deg,#f8e8c5 0%,#d7a95f 22%,#fff5d9 43%,#e8c47a 58%,#f8e8c5 78%,#d7a95f 100%);
-  background-size: 240% 100%; background-position: 0% 50%;
+  background-size: 100% 100%; background-position: 50% 50%;
   -webkit-background-clip: text; background-clip: text;
   filter: drop-shadow(0 0 5px rgba(232,196,122,.22));
   animation: animeVinylTitleFlow 6s ease-in-out infinite;
 }
 @keyframes animeVinylTitleFlow {
-  0%,100% { background-position: 0% 50%; filter: drop-shadow(0 0 4px rgba(232,196,122,.18)); }
-  50% { background-position: 100% 50%; filter: drop-shadow(0 0 9px rgba(255,218,148,.48)); }
+  0%,100% { opacity: 1; }
+  50% { opacity: .88; }
 }
 #bottomNav.bottom-nav { position: fixed; }
 #bottomNav.bottom-nav::after {

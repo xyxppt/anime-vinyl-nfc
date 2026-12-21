@@ -9,6 +9,7 @@
   var movies = [], bonuses = [], cinemas = [], branches = [], reports = [], favorites = [];
   var mySubs = { movies: [], bonuses: [], stock_reports: [] };
   var activeTab = 'movies', searchText = '', busy = false, lastRefresh = 0;
+  var dataLoaded = false, authListenerBound = false;
   var cinemaCityFilter = ''; 
   var currentCinemaId = null; 
 
@@ -102,13 +103,14 @@
       if (match) { currentCinemaId = match[1]; activeTab = 'cinema-detail'; } 
       else { currentCinemaId = null; if (activeTab === 'cinema-detail') activeTab = 'cinemas'; }
       render();
+      if (dbAPI && (!dataLoaded || Date.now() - lastRefresh > 60000)) refreshData();
     }
   }
 
   async function refreshData(force) {
     if (!dbAPI || !db()) return;
     if (busy && !force) return;
-    if (!force && Date.now() - lastRefresh < 1500) return;
+    if (!force && dataLoaded && Date.now() - lastRefresh < 60000) return;
     busy = true;
     try {
       var snaps = await Promise.all([
@@ -137,7 +139,7 @@
         favorites = [];
         mySubs = { movies: [], bonuses: [], stock_reports: [] };
       }
-      lastRefresh = Date.now(); render();
+      lastRefresh = Date.now(); dataLoaded = true; render();
     } catch (e) {
       console.error('載入失敗', e); posterMessage('讀取資料失敗：' + (e.code || e.message), true);
     } finally { busy = false; }
@@ -620,11 +622,25 @@
     });
   }
 
+  function connectFirebase() {
+    authAPI = window.firebaseAuth;
+    dbAPI = window.firebaseDB;
+    if (authAPI && authAPI.onAuthStateChanged && !authListenerBound) {
+      authListenerBound = true;
+      authAPI.onAuthStateChanged(authAPI.auth, function (user) {
+        currentUser = user || null;
+        if (location.hash === '#poster' || location.hash.indexOf('#poster/') === 0) refreshData(true);
+      });
+    } else if (dbAPI && (location.hash === '#poster' || location.hash.indexOf('#poster/') === 0)) {
+      refreshData();
+    }
+  }
+
   function start() {
-    authAPI = window.firebaseAuth; dbAPI = window.firebaseDB;
-    if (authAPI && authAPI.onAuthStateChanged) { authAPI.onAuthStateChanged(authAPI.auth, function (user) { currentUser = user || null; if (location.hash.indexOf('#poster') === 0) refreshData(true); }); }
-    window.addEventListener('hashchange', showPosterRoute); showPosterRoute();
-    if (window.firebaseAuth && window.firebaseDB) refreshData(true);
+    window.addEventListener('firebaseReady', connectFirebase);
+    window.addEventListener('hashchange', showPosterRoute);
+    showPosterRoute();
+    connectFirebase();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
