@@ -1860,7 +1860,7 @@ import { esc, fmtTime, parseVideoId, thumbOf, hash32, hexRgb } from './utils.js'
   function startProgress() {
     stopProgress();
     lastSec = -1;
-    var fillEl = $('fill'), curEl = $('cur'), durEl = $('dur');
+    var curEl = $('cur'), durEl = $('dur');
     progressTimer = setInterval(function () {
       if (seeking) return;
       if (!player || !player.getDuration) return;
