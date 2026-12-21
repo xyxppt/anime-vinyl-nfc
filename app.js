@@ -782,7 +782,12 @@
         viewPlaylists: 'playlists',
         viewAccount: 'account'
       }[viewId] || 'home';
-      nav.querySelectorAll('[data-nav]').forEach(function (item) {
+      var navItems = Array.from(nav.querySelectorAll('[data-nav]'));
+      var activeIndex = navItems.findIndex(function (item) {
+        return item.getAttribute('data-nav') === active;
+      });
+      nav.style.setProperty('--nav-active-index', String(Math.max(0, activeIndex)));
+      navItems.forEach(function (item) {
         var selected = item.getAttribute('data-nav') === active;
         item.classList.toggle('active', selected);
         if (selected) item.setAttribute('aria-current', 'page');
@@ -795,7 +800,18 @@
   function show(id) {
     ['viewEdit', 'viewPlay', 'viewError', 'viewHome', 'viewNfc', 'viewExplore', 'viewPlaylists', 'viewAccount'].forEach(function (v) {
       var el = $(v);
-      if (el) el.hidden = (v !== id);
+      if (!el) return;
+      el.hidden = (v !== id);
+      if (v === id) {
+        el.classList.remove('view-transition-enter');
+        void el.offsetWidth;
+        el.classList.add('view-transition-enter');
+        el.addEventListener('animationend', function () {
+          el.classList.remove('view-transition-enter');
+        }, { once: true });
+      } else {
+        el.classList.remove('view-transition-enter');
+      }
     });
     updateBottomNav(id);
     window.scrollTo(0, 0);
