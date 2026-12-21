@@ -1,5 +1,5 @@
 import { esc, fmtTime, parseVideoId, thumbOf, hash32, hexRgb } from './utils.js';
-import { packPayload, encodePlaylist, decodePlaylist } from './playlist-codec.js';
+import { packPayload, unpackPayload, encodePlaylist, decodePlaylist } from './playlist-codec.js';
 
 (function () {
   'use strict';
