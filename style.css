@@ -922,14 +922,14 @@ body.playing .btn.primary { animation: premium-breathe 3.4s ease-in-out infinite
   border-color: rgba(232,196,122,.20);
   box-shadow: 0 22px 55px rgba(0,0,0,.62), inset 0 1px 0 rgba(255,245,220,.05);
   backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(8px);
 }
 .playlist-card, .song-card, .account-profile-card, .share-box, .fm-report-card {
   background: linear-gradient(145deg, rgba(255,247,230,.055), rgba(25,18,12,.62));
   border-color: rgba(232,196,122,.15);
   box-shadow: 0 12px 28px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,245,220,.045);
   backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(6px);
 }
 .playlist-card:active, .drawer-item.active { background: rgba(232,196,122,.10); }
 .field input, .field textarea, .field-sm input, .fm-sec textarea {
@@ -945,12 +945,12 @@ body.playing .btn.primary { animation: premium-breathe 3.4s ease-in-out infinite
   border-top-color: rgba(232,196,122,.20);
   box-shadow: 0 -10px 32px rgba(0,0,0,.40);
   backdrop-filter: blur(10px) saturate(115%);
-  -webkit-backdrop-filter: blur(20px) saturate(120%);
+  -webkit-backdrop-filter: blur(10px) saturate(115%);
 }
 .bottom-nav-item.active { color: #f0d394; background: rgba(232,196,122,.11); }
 .guest-title { color: #fff0d5; text-shadow: 0 3px 20px rgba(232,196,122,.10); }
 .guest-desc, .share-info { color: #b6a58d; }
-.tap-prompt { background: rgba(12,9,7,.88); backdrop-filter: blur(12px); }
+.tap-prompt { background: rgba(12,9,7,.88); backdrop-filter: blur(6px); }
 .tap-prompt span {
   color: #24190c;
   background: linear-gradient(145deg, #f5dfaa, #d7ad68);
@@ -1006,7 +1006,7 @@ body.playing .btn.primary { animation: premium-breathe 3.4s ease-in-out infinite
     0 8px 22px rgba(0, 0, 0, .34),
     inset 0 1px 0 rgba(255, 255, 255, .13);
   backdrop-filter: blur(10px) saturate(120%);
-  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  -webkit-backdrop-filter: blur(10px) saturate(120%);
   transition: border-color .18s ease, background .18s ease, color .18s ease, transform .18s ease;
 }
 #bottomNav .bottom-nav-icon {
