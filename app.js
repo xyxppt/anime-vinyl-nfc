@@ -1,3 +1,5 @@
+import { esc, fmtTime, parseVideoId, thumbOf, hash32, hexRgb } from './utils.js';
+
 (function () {
   'use strict';
 
@@ -328,12 +330,7 @@
   var playHistory = [];
   var unsubscribeSnapshot = null; 
 
-  function esc(s) {
-    return String(s == null ? '' : s)
-      .replace(/&/g, '&amp;').replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
-  }
+
 
   var toastTimer = null;
   function toast(msg, ms) {
@@ -345,27 +342,11 @@
     toastTimer = setTimeout(function () { t.hidden = true; }, ms || 3200);
   }
 
-  function fmtTime(sec) {
-    sec = Math.floor(sec || 0);
-    var m = Math.floor(sec / 60);
-    var s = sec % 60;
-    return m + ':' + (s < 10 ? '0' : '') + s;
-  }
 
-  function parseVideoId(input) {
-    var s = String(input || '').trim();
-    if (!s) return '';
-    if (/^[\w-]{11}$/.test(s)) return s;
-    var m = s.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([\w-]{11})/);
-    return m ? m[1] : '';
-  }
 
-  function thumbOf(song) {
-    if (song && song.cover && /^https?:\/\//i.test(song.cover)) return song.cover;
-    var vid = parseVideoId(song ? song.videoId : '');
-    if (vid) return 'https://i.ytimg.com/vi/' + vid + '/mqdefault.jpg';
-    return '';
-  }
+
+
+
 
   /* ============ 資料層 ============ */
   var LS_BASE = 'anime-vinyl:data';
@@ -643,11 +624,7 @@
       .catch(function (e) { console.error('紀錄同步失敗', e); });
   }
 
-  function hash32(str) {
-    var h = 5381;
-    for (var i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) | 0;
-    return (h >>> 0).toString(36);
-  }
+
 
   function recordHistory(code, sid) {
     var vids = playlist.songs.map(function (s) { return parseVideoId(s.videoId); }).join(',');
@@ -2243,9 +2220,7 @@
     if (b) b.textContent = '😴 ' + Math.ceil(left / 60000) + ' 分';
   }
 
-  function hexRgb(h) {
-    return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
-  }
+
 
   function applyTheme() {
     var th = currentUser ? theme : THEME_DEFAULT;
