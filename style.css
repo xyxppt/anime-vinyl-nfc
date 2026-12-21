@@ -372,7 +372,7 @@ html { background: var(--bg-dark); }
 body { padding-top: calc(16px + env(safe-area-inset-top)); padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
 
 /* ===== 主題 / 播放模式 / 範本 ===== */
-:root { --accent-rgb: 0, 229, 255; --vinyl-a: #0d0d0d; }
+:root { --accent-rgb: 0, 229, 255; --vinyl-a: #0d0d0d; --vinyl-b: #151515; }
 body[data-label="solid"] .label { background-image: none !important; background-color: var(--accent); }
 body[data-label="gradient"] .label { background-image: conic-gradient(from 0deg, var(--accent), #ffffff55, var(--accent), #00000055, var(--accent)) !important; }
 
@@ -757,13 +757,15 @@ body:has(#viewPoster:not([hidden])) #bottomNav { display:none !important; }
   --accent-rgb: 232, 196, 122;
   --accent-dim: rgba(232, 196, 122, .20);
   --bg-dark: #100d0a;
+  --bg-deep: #100d0a;
   --panel: rgba(35, 27, 20, .82);
   --text-main: #f1e8d8;
   --text-muted: #a99a83;
   --danger: #d97869;
   --danger-dim: rgba(217, 120, 105, .18);
   --vinyl-a: #090909;
-  }
+  --vinyl-b: #171512;
+}
 
 html {
   background: #100d0a;

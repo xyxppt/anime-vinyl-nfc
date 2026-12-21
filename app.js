@@ -1,6 +1,3 @@
-import { esc, fmtTime, parseVideoId, thumbOf, hash32, hexRgb } from './utils.js';
-import { packPayload, unpackPayload, encodePlaylist, decodePlaylist } from './playlist-codec.js';
-
 (function () {
   'use strict';
 
@@ -331,7 +328,12 @@ import { packPayload, unpackPayload, encodePlaylist, decodePlaylist } from './pl
   var playHistory = [];
   var unsubscribeSnapshot = null; 
 
-
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
 
   var toastTimer = null;
   function toast(msg, ms) {
@@ -343,11 +345,27 @@ import { packPayload, unpackPayload, encodePlaylist, decodePlaylist } from './pl
     toastTimer = setTimeout(function () { t.hidden = true; }, ms || 3200);
   }
 
+  function fmtTime(sec) {
+    sec = Math.floor(sec || 0);
+    var m = Math.floor(sec / 60);
+    var s = sec % 60;
+    return m + ':' + (s < 10 ? '0' : '') + s;
+  }
 
+  function parseVideoId(input) {
+    var s = String(input || '').trim();
+    if (!s) return '';
+    if (/^[\w-]{11}$/.test(s)) return s;
+    var m = s.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([\w-]{11})/);
+    return m ? m[1] : '';
+  }
 
-
-
-
+  function thumbOf(song) {
+    if (song && song.cover && /^https?:\/\//i.test(song.cover)) return song.cover;
+    var vid = parseVideoId(song ? song.videoId : '');
+    if (vid) return 'https://i.ytimg.com/vi/' + vid + '/mqdefault.jpg';
+    return '';
+  }
 
   /* ============ 資料層 ============ */
   var LS_BASE = 'anime-vinyl:data';
@@ -625,7 +643,11 @@ import { packPayload, unpackPayload, encodePlaylist, decodePlaylist } from './pl
       .catch(function (e) { console.error('紀錄同步失敗', e); });
   }
 
-
+  function hash32(str) {
+    var h = 5381;
+    for (var i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) | 0;
+    return (h >>> 0).toString(36);
+  }
 
   function recordHistory(code, sid) {
     var vids = playlist.songs.map(function (s) { return parseVideoId(s.videoId); }).join(',');
@@ -1444,17 +1466,86 @@ import { packPayload, unpackPayload, encodePlaylist, decodePlaylist } from './pl
   var currentPlayCode = null;
   var ytApiReady = false;
 
+  function packPayload(pl) {
+    var mini = {
+      n: pl.name || '',
+      cs: pl.customStyle || {},
+      s: (pl.songs || []).map(function (s) {
+        var o = {};
+        if (s.anime)  o.a = s.anime;
+        if (s.title)  o.t = s.title;
+        if (s.artist) o.r = s.artist;
+        var vid = parseVideoId(s.videoId);
+        if (vid) o.v = vid;
+        if (s.cover)  o.c = s.cover;
+        return o;
+      })
+    };
+    return mini;
+  }
 
+  function unpackPayload(mini) {
+    var out = { 
+      name: mini.n || '未命名歌單', 
+      customStyle: mini.cs || {},
+      songs: [] 
+    };
+    (mini.s || []).forEach(function (o) {
+      out.songs.push({
+        anime:  o.a || '',
+        title:  o.t || '',
+        artist: o.r || '',
+        videoId: o.v || '',
+        cover:  o.c || ''
+      });
+    });
+    return out;
+  }
 
+  function b64urlEncode(str) {
+    var bin = '';
+    new TextEncoder().encode(str).forEach(function (c) { bin += String.fromCharCode(c); });
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
 
+  function b64urlDecode(str) {
+    var s = str.replace(/-/g, '+').replace(/_/g, '/');
+    while (s.length % 4) s += '=';
+    var bin = atob(s), u = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(u);
+  }
 
+  function encodePlaylist(pl) {
+    var mini = packPayload(pl);
+    var json = JSON.stringify(mini);
+    if (window.LZString && LZString.compressToEncodedURIComponent) {
+      var compressed = LZString.compressToEncodedURIComponent(json);
+      return 'L' + compressed.replace(/\+/g, '.');
+    }
+    return 'B' + b64urlEncode(json);
+  }
 
+  function decodePlaylist(code) {
+    if (!code) throw new Error('歌單資料是空的');
+    var type = code.charAt(0);
+    var body = code.slice(1);
+    var json;
 
+    if (type === 'L') {
+      if (!window.LZString || !LZString.decompressFromEncodedURIComponent) {
+        throw new Error('缺少解壓縮元件');
+      }
+      json = LZString.decompressFromEncodedURIComponent(body.replace(/\./g, '+'));
+    } else if (type === 'B') {
+      json = b64urlDecode(body);
+    } else {
+      throw new Error('未知的歌單格式');
+    }
 
-
-
-
-
+    if (!json) throw new Error('歌單資料毀損');
+    return unpackPayload(JSON.parse(json));
+  }
 
   function publishShared(pl) {
     var mini = packPayload(pl);
@@ -1792,7 +1883,7 @@ import { packPayload, unpackPayload, encodePlaylist, decodePlaylist } from './pl
   function startProgress() {
     stopProgress();
     lastSec = -1;
-    var curEl = $('cur'), durEl = $('dur');
+    var fillEl = $('fill'), curEl = $('cur'), durEl = $('dur');
     progressTimer = setInterval(function () {
       if (seeking) return;
       if (!player || !player.getDuration) return;
@@ -2152,7 +2243,9 @@ import { packPayload, unpackPayload, encodePlaylist, decodePlaylist } from './pl
     if (b) b.textContent = '😴 ' + Math.ceil(left / 60000) + ' 分';
   }
 
-
+  function hexRgb(h) {
+    return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  }
 
   function applyTheme() {
     var th = currentUser ? theme : THEME_DEFAULT;
